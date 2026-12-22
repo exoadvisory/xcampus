@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="51cfd6a675">
+<meta name="xc-build" content="9f4b7aa05d">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -115,6 +115,13 @@ h2.sec.warn{color:var(--warn)}
 .tl{font-size:13px;margin:0;padding:0;list-style:none}
 .tl li{padding:5px 0;border-bottom:1px dashed var(--line)}
 .tl time{color:var(--sub);margin-right:6px}
+.tact{margin-left:14px;background:none;border:0;color:var(--rose);font-weight:700;cursor:pointer;padding:0}
+.kcard li .ln{display:block}.kcard li .ln+.ln{margin-top:2px}.kcard li .ln.lead{font-weight:700}
+.gotbtn{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;margin-top:12px;padding:14px;border:0;border-radius:12px;background:var(--navy);color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #0f1626}
+.gotbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #0f1626}
+.gotbtn .ck{width:22px;height:22px;border-radius:50%;background:var(--rose);color:var(--navy);display:grid;place-items:center;font-size:14px}
+.gotnote{font-size:12px;color:var(--sub);text-align:center;margin-top:6px}
+.got{margin-top:12px;padding:10px 12px;border-radius:10px;background:#e8f4ee;color:var(--ok);font-weight:700;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90%}
 textarea.ed{width:100%;min-height:80px;border:1px solid var(--rose);border-radius:9px;padding:8px;font-size:14px}
 .ldots i{animation:b 1.2s infinite;font-style:normal}.ldots i:nth-child(2){animation-delay:.2s}.ldots i:nth-child(3){animation-delay:.4s}
@@ -136,7 +143,17 @@ const S = { pass: null, d: null, tab: "", test: false, view: "next", q: "", gis:
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
-function toast(m) { document.querySelectorAll(".toast").forEach(x => x.remove()); const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
+function toast(m, act, fn, ms) {
+  document.querySelectorAll(".toast").forEach(x => x.remove());
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = m;
+  if (act) { const b = document.createElement("button"); b.className = "tact"; b.textContent = act; b.onclick = () => { t.remove(); fn(); }; t.appendChild(b); }
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms || (act ? 6000 : 2800));
+}
+// card points: one sentence per line; a leading question ("Client unhappy?") is shown in bold
+function lines(s) {
+  const parts = String(s || "").split(/\n+|(?<!\b(?:e\.g|i\.e|a\.k\.a|etc|No|Mr|Ms|Dr))(?<=[.?!])\s+(?=[A-Z0-9"'($])/).map(x => x.trim()).filter(Boolean);
+  return parts.map((x, i) => `<span class="ln${i === 0 && /\?$/.test(x) && parts.length > 1 ? " lead" : ""}">${linkify(x)}</span>`).join("");
+}
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function dLabel(ymd) { if (!ymd) return ""; const [y, m, d] = ymd.split("-").map(Number), dt = new Date(Date.UTC(y, m - 1, d)); return `${DOW[dt.getUTCDay()]} ${d} ${MON[m - 1]}${y !== new Date().getFullYear() ? " " + y : ""}`; }
 function tLabel(ms) { if (!ms) return ""; const d = new Date(ms); return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; }
@@ -268,7 +285,7 @@ function journeyView() {
       if (arr.length) h += `<h2 class="sec ${cls || ""}">${title}</h2><div class="tasks">${arr.sort(by).map(t => taskHtml(t, today)).join("")}</div>`;
     });
     if (!od.length && !soon.length && !later.length && !nodate.length) h += `<div class="card center"><h3>All caught up</h3><p class="muted">Nothing open right now.</p></div>`;
-    if (done.length) h += `<details><summary class="sec" style="cursor:pointer;margin:18px 4px 8px;color:var(--sub);font-size:13px;text-transform:uppercase;letter-spacing:.7px">Done (${done.length})</summary><div class="tasks">${done.map(t => taskHtml(t, today)).join("")}</div></details>`;
+    if (done.length) h += `<details><summary class="sec" style="cursor:pointer;margin:18px 4px 8px;color:var(--sub);font-size:13px;text-transform:uppercase;letter-spacing:.7px">Done (${done.length}) · tap to see or untick</summary><div class="tasks">${done.map(t => taskHtml(t, today)).join("")}</div></details>`;
     const shut = j.stages.filter(s => !s.open);
     if (shut.length) h += `<p class="small muted" style="margin:16px 4px">${shut.map(s => esc(s.name.replace(/^\d+\.\s*/, ""))).join(", ")} open${shut.length === 1 ? "s" : ""} once your RNF date is in.</p>`;
   } else {
@@ -316,7 +333,7 @@ function bindTasks(root) {
     const done = b.dataset.done !== "1";
     b.classList.toggle("on", done);
     call("tick", { ref: b.dataset.ref, done }).then(r => {
-      if (r.ok) { S.d = r; render(); if (done) toast("Ticked"); }
+      if (r.ok) { S.d = r; render(); if (done) toast("Ticked", "Undo", () => call("tick", { ref: b.dataset.ref, done: false }).then(x => { if (x.ok) { S.d = x; render(); toast("Unticked"); } })); else toast("Unticked"); }
       else { b.disabled = false; b.classList.toggle("on", !done); toast(r.error === "locked" ? `Do ${r.lockedBy} first` : "Couldn't save that tick"); }
     }).catch(() => { b.disabled = false; b.classList.toggle("on", !done); toast("Couldn't reach Xcampus"); });
   });
@@ -330,10 +347,10 @@ function cardHtml(c) {
   return `<div class="card kcard ${c.got ? "" : "new"}" id="k-${esc(c.id)}">
     ${c.got ? "" : '<span class="newtag">NEW</span>'}
     <h3>${esc(c.title)}${ed ? ` <button class="edit" data-ed="card_title" data-row="${c.titleRow}" data-old="${esc(c.title)}">✎</button>` : ""}</h3>
-    <ul>${c.points.map(p => `<li>${linkify(p.text)}${ed ? ` <button class="edit" data-ed="card_point" data-row="${p.row}" data-old="${esc(p.text)}">✎</button>` : ""}${p.mgr ? `<div class="small" style="margin-top:3px"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Managers</span>${linkify(p.mgr)}${ed ? ` <button class="edit" data-ed="card_mgr" data-row="${p.row}" data-old="${esc(p.mgr)}">✎</button>` : ""}</div>` : ""}</li>`).join("")}</ul>
+    <ul>${c.points.map(p => `<li>${lines(p.text)}${ed ? ` <button class="edit" data-ed="card_point" data-row="${p.row}" data-old="${esc(p.text)}">✎</button>` : ""}${p.mgr ? `<div class="small" style="margin-top:3px"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Managers</span>${lines(p.mgr)}${ed ? ` <button class="edit" data-ed="card_mgr" data-row="${p.row}" data-old="${esc(p.mgr)}">✎</button>` : ""}</div>` : ""}</li>`).join("")}</ul>
     ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px"><b>Next CEDLI:</b> ${esc(c.nextCedli.label)}${c.nextCedli.venue ? ", " + esc(c.nextCedli.venue) : ""}</div>` : ""}
     ${c.readMore ? `<div class="src">Read more: ${linkify(c.readMore)}</div>` : ""}
-    ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : `<div class="btns"><button class="btn rose sm" data-got="${esc(c.id)}">Got it</button></div>`) : ""}
+    ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : `<button class="gotbtn" data-got="${esc(c.id)}"><span class="ck">✓</span>Got it</button><div class="gotnote">Tap once you've read and understood this.</div>`) : ""}
   </div>`;
 }
 function knowView() {
