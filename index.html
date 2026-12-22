@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="a5e696e7bd">
+<meta name="xc-build" content="71f45c4849">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -17,7 +17,7 @@ a{color:var(--navy2)}
 .top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 0}
 .top .row{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
 .brand{font-weight:700;font-size:19px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
-.brand i{display:inline-block;width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--rose),#f2d9a8)}
+.brand .mark{width:24px;height:24px;display:block}
 .who{margin-left:auto;font-size:13px;opacity:.85;text-align:right;line-height:1.2}
 .who button{background:none;border:0;color:#fff;opacity:.75;font-size:12px;padding:0;text-decoration:underline;cursor:pointer}
 .tabs{display:flex;gap:4px;max-width:720px;margin:8px auto 0}
@@ -124,7 +124,7 @@ textarea.ed{width:100%;min-height:80px;border:1px solid var(--rose);border-radiu
 </head>
 <body>
 <div class="top" id="top">
-  <div class="row"><div class="brand"><i></i>Xcampus</div><div class="who" id="who"></div></div>
+  <div class="row"><div class="brand"><svg class="mark" viewBox="40 280 1030 960" aria-hidden="true"><polygon points="50,468 257,468 536,801 329,801" fill="#fff"/><polygon points="329,897 536,897 260,1226 52,1226" fill="#fff"/><polygon points="609,926 862,1226 655,1226 506,1048" fill="#fff"/><polygon points="850,290 1055,290 630,793 528,672" fill="#e8a197"/></svg>Xcampus</div><div class="who" id="who"></div></div>
   <div class="tabs" id="tabs"></div>
 </div>
 <div class="testbar" id="testbar" hidden></div>
