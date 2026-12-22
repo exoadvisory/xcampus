@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="xc-build" content="a5e696e7bd">
+<title>Xcampus</title>
+<meta name="theme-color" content="#1f2a44">
+<link rel="icon" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<style>
+:root{--navy:#1f2a44;--navy2:#2c3a5c;--rose:#e8a197;--rose2:#d9867a;--ink:#1d2433;--sub:#5b6478;--line:#e4e7ee;--bg:#f5f6fa;--card:#fff;--ok:#2f8f5b;--warn:#c0563f;--amber:#b7791f;--test:#7b4bb7}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--navy2)}
+.top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 0}
+.top .row{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
+.brand{font-weight:700;font-size:19px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+.brand i{display:inline-block;width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--rose),#f2d9a8)}
+.who{margin-left:auto;font-size:13px;opacity:.85;text-align:right;line-height:1.2}
+.who button{background:none;border:0;color:#fff;opacity:.75;font-size:12px;padding:0;text-decoration:underline;cursor:pointer}
+.tabs{display:flex;gap:4px;max-width:720px;margin:8px auto 0}
+.tabs button{flex:1;background:none;border:0;color:#fff;opacity:.7;padding:10px 4px 11px;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;position:relative}
+.tabs button.on{opacity:1;border-color:var(--rose)}
+.badge{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--rose);color:var(--navy);font-size:11px;line-height:18px;font-weight:700;margin-left:4px;vertical-align:1px}
+.testbar{background:var(--test);color:#fff;font-size:13px;padding:8px 16px}
+.testbar .row{max-width:720px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.testbar b{letter-spacing:.6px}
+.testbar select,.testbar input{background:#fff;color:var(--ink);border:0;border-radius:8px;padding:4px 6px;font-size:13px}
+.testbar input.n{width:58px}
+.testbar .btn{padding:4px 10px;font-size:13px}
+main{max-width:720px;margin:0 auto;padding:14px 14px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.center{text-align:center;padding:36px 20px}
+.center h3{margin:6px 0 8px}
+.muted{color:var(--sub)}
+.small{font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;background:var(--navy);color:#fff}
+.btn.rose{background:var(--rose);color:var(--navy)}
+.btn.ghost{background:#eef0f5;color:var(--ink)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.prog{height:8px;border-radius:4px;background:#e9ecf3;overflow:hidden;margin:6px 0 2px}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--rose),#f2b8a6)}
+.note{border-left:4px solid var(--amber);background:#fff8ec}
+.note.cedli{border-color:var(--navy2);background:#f1f4fb}
+h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:var(--sub);margin:18px 4px 8px}
+h2.sec.warn{color:var(--warn)}
+.seg{display:flex;background:#e9ecf3;border-radius:10px;padding:3px;margin:4px 0 6px}
+.seg button{flex:1;border:0;background:none;padding:7px;border-radius:8px;font-weight:600;color:var(--sub);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.task{display:flex;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.task:last-child{border-bottom:0}
+.tasks{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.tick{flex:0 0 26px;height:26px;border-radius:8px;border:2px solid #c5cad6;background:#fff;cursor:pointer;display:grid;place-items:center;margin-top:1px;padding:0}
+.tick.on{background:var(--ok);border-color:var(--ok)}
+.tick.on::after{content:"";width:7px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-2px)}
+.tick:disabled{cursor:default;opacity:.55;background:#f1f2f6}
+.tick.part{border-color:var(--rose2)}
+.tbody{flex:1;min-width:0}
+.ttext{font-weight:600}
+.task.done .ttext{color:var(--sub);text-decoration:line-through;text-decoration-color:#b7bdc9}
+.meta{font-size:13px;color:var(--sub);margin-top:2px}
+.meta .od{color:var(--warn);font-weight:700}
+.meta .soon{color:var(--amber);font-weight:700}
+.where{font-size:13px;margin-top:4px;word-break:break-word}
+.chip{display:inline-block;font-size:12px;border-radius:12px;padding:2px 9px;background:#eef0f5;color:var(--ink);margin:4px 6px 0 0;border:0;cursor:pointer}
+.chip.k{background:#fbe9e5;color:#8a3b2e}
+.chip.add{background:#efe7fa;color:#5b2d96}
+.lockmsg{font-size:12px;color:var(--amber);font-weight:600;margin-top:4px}
+.mods{margin:8px 0 0;padding:0;list-style:none}
+.mods li{display:flex;gap:10px;align-items:flex-start;padding:5px 0;font-size:14px}
+.mods .tick{flex-basis:22px;width:22px;height:22px;border-radius:6px}
+.mods .tick.on::after{width:6px;height:10px}
+.stage{opacity:.55}
+.stagehead{display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 6px}
+.stagehead b{font-size:15px}
+.kcard{position:relative}
+.kcard.new{border-color:var(--rose);box-shadow:0 0 0 3px #fbe9e5}
+.kcard h3{margin:0 0 6px;font-size:16px;padding-right:58px}
+.kcard .newtag{position:absolute;top:14px;right:14px;font-size:11px;font-weight:700;color:#8a3b2e;background:#fbe9e5;border-radius:10px;padding:2px 8px}
+.kcard ul{margin:4px 0 6px;padding-left:20px}
+.kcard li{margin:4px 0}
+.got{font-size:13px;color:var(--ok);font-weight:600;margin-top:8px}
+.src{font-size:12px;color:var(--sub);margin-top:6px}
+.edit{border:0;background:none;color:var(--sub);cursor:pointer;font-size:13px;padding:0 4px}
+.search{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;font-size:16px}
+.qa{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.qa summary{list-style:none;padding:12px 14px;font-weight:600;cursor:pointer;display:flex;gap:8px}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary::before{content:"›";color:var(--rose2);font-weight:700;transition:transform .15s}
+.qa[open] summary::before{transform:rotate(90deg)}
+.qa .ans{padding:0 14px 12px 30px;white-space:pre-line}
+.qa .mgr{font-size:11px;font-weight:700;color:#5b2d96;background:#efe7fa;border-radius:8px;padding:1px 7px;margin-left:6px}
+.prow{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;background:#fff}
+.prow:last-child{border-bottom:0}
+.prow .nm{font-weight:600}
+.prow .r{margin-left:auto;text-align:right;font-size:12px;color:var(--sub);white-space:nowrap}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:9px;padding:1px 7px;margin-left:4px}
+.pill.od{background:#fbe5e0;color:var(--warn)}
+.pill.un{background:#fff1dc;color:var(--amber)}
+.pill.off{background:#eceef3;color:var(--sub)}
+.shade{position:fixed;inset:0;background:rgba(15,20,35,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+.sheet .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sheet .hd h3{margin:0;font-size:18px}
+.sheet .hd .x{margin-left:auto;border:0;background:#e6e9f0;border-radius:50%;width:32px;height:32px;font-size:18px;cursor:pointer}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f label{display:flex;flex-direction:column;font-size:12px;color:var(--sub);font-weight:600;gap:4px}
+.f label.w{grid-column:1/-1}
+.f input,.f select,.f textarea{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;font-size:15px;color:var(--ink);font-weight:400}
+.f textarea{min-height:64px;resize:vertical}
+.tl{font-size:13px;margin:0;padding:0;list-style:none}
+.tl li{padding:5px 0;border-bottom:1px dashed var(--line)}
+.tl time{color:var(--sub);margin-right:6px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90%}
+textarea.ed{width:100%;min-height:80px;border:1px solid var(--rose);border-radius:9px;padding:8px;font-size:14px}
+.ldots i{animation:b 1.2s infinite;font-style:normal}.ldots i:nth-child(2){animation-delay:.2s}.ldots i:nth-child(3){animation-delay:.4s}
+@keyframes b{0%,60%,100%{opacity:.2}30%{opacity:1}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="top" id="top">
+  <div class="row"><div class="brand"><i></i>Xcampus</div><div class="who" id="who"></div></div>
+  <div class="tabs" id="tabs"></div>
+</div>
+<div class="testbar" id="testbar" hidden></div>
+<main id="main"><div class="card center"><h3><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></h3></div></main>
+
+<script>
+const XC = { exec: "https://script.google.com/macros/s/AKfycbwRuDNpPkGJUCShKvv8dVAJ3CXBYjJcVM5fQazUbdEgicW24V1lvHCtzHYoR0oL_DoB/exec", clientId: "59034813519-lkjpdu54vmkhvrjqccc540v11cm0fghk.apps.googleusercontent.com" };
+const S = { pass: null, d: null, tab: "", test: false, view: "next", q: "", gis: null, editing: null, people: null };
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+function toast(m) { document.querySelectorAll(".toast").forEach(x => x.remove()); const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function dLabel(ymd) { if (!ymd) return ""; const [y, m, d] = ymd.split("-").map(Number), dt = new Date(Date.UTC(y, m - 1, d)); return `${DOW[dt.getUTCDay()]} ${d} ${MON[m - 1]}${y !== new Date().getFullYear() ? " " + y : ""}`; }
+function tLabel(ms) { if (!ms) return ""; const d = new Date(ms); return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; }
+function daysTo(ymd, today) { return Math.round((Date.parse(ymd) - Date.parse(today)) / 864e5); }
+
+/* ---------- server ---------- */
+function api(body, ms = 30000) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  return fetch(XC.exec, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: ctl.signal }).then(r => r.json()).finally(() => clearTimeout(t));
+}
+const call = (action, extra) => api(Object.assign({ action, token: S.pass, test: S.test }, extra || {})).then(r => {
+  if (r && r.error === "invalid_token") { wipe(); showSignIn("Your sign-in expired. Please sign in again."); throw new Error("expired"); }
+  if (r && r.error === "server") throw new Error("server");
+  return r;
+});
+
+/* ---------- sign-in ---------- */
+function loadPass() { try { const j = JSON.parse(localStorage.getItem("xc-pass") || "null"); if (j && j.exp - Date.now() > 60000) return j.pass; } catch (e) {} return null; }
+function savePass(p, exp) { try { localStorage.setItem("xc-pass", JSON.stringify({ pass: p, exp })); } catch (e) {} }
+function wipe() { try { localStorage.removeItem("xc-pass"); localStorage.removeItem("xc-test"); } catch (e) {} S.pass = null; S.d = null; S.test = false; }
+function screen(html) { $("main").innerHTML = `<div class="card center">${html}</div>`; $("tabs").innerHTML = ""; $("who").innerHTML = ""; $("testbar").hidden = true; }
+function showSignIn(msg) {
+  screen(`<h3>Sign in to Xcampus</h3><p class="muted">Use the personal Gmail you gave EXO. From now on, it's your EXO resource-access email.</p><div id="gbtn" style="display:flex;justify-content:center;margin:14px 0"><p>Loading Google sign-in…</p></div>${msg ? `<p class="small muted">${esc(msg)}</p>` : ""}`);
+  loadGis().then(() => { const el = $("gbtn"); if (!el) return; el.innerHTML = ""; google.accounts.id.renderButton(el, { theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", width: 240 }); })
+    .catch(() => { const el = $("gbtn"); if (el) el.innerHTML = "<p>Couldn't load Google sign-in. Check your connection and refresh.</p>"; });
+}
+function loadGis() {
+  if (S.gis) return S.gis;
+  S.gis = new Promise((ok, no) => {
+    const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+    const t = setTimeout(() => no(new Error("timeout")), 10000);
+    s.onload = () => { clearTimeout(t); google.accounts.id.initialize({ client_id: XC.clientId, auto_select: true, itp_support: true, ux_mode: "popup", callback: r => onCredential(r.credential) }); ok(); };
+    s.onerror = () => { clearTimeout(t); no(new Error("blocked")); };
+    document.head.appendChild(s);
+  });
+  S.gis.catch(() => { S.gis = null; });
+  return S.gis;
+}
+function onCredential(cred) {
+  screen(`<h3><span class="ldots">Checking<i>.</i><i>.</i><i>.</i></span></h3>`);
+  api({ action: "signin", idToken: cred }).then(r => {
+    if (!r.ok) return showSignIn("That sign-in didn't work. Please try again.");
+    if (r.access !== "ok") return notListed(r.email);
+    savePass(r.pass, r.exp); S.pass = r.pass; openApp();
+  }).catch(() => offline(() => onCredential(cred)));
+}
+function notListed(email) {
+  wipe();
+  screen(`<h3>This account isn't on Xcampus yet</h3><p class="muted">Xcampus is for new EXO FCs and the core team. If you're joining EXO, ask Yen Ling to add the Gmail you're using.</p>${email ? `<p class="small">Signed in as ${esc(email)}</p>` : ""}<div class="btns" style="justify-content:center"><button class="btn" id="sw">Use another account</button></div>`);
+  $("sw").onclick = () => { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); showSignIn(); };
+}
+function offline(retry) { screen(`<h3>Couldn't reach Xcampus</h3><p class="muted">Check your connection and try again.</p><div class="btns" style="justify-content:center"><button class="btn" id="rt">Try again</button></div>`); $("rt").onclick = retry; }
+function signOut() { wipe(); if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); showSignIn(); }
+
+/* ---------- open ---------- */
+function openApp() {
+  if (XC.exec.indexOf("{{") === 0) return screen(`<h3>Xcampus is being set up</h3><p class="muted">Check back soon.</p>`);
+  S.pass = S.pass || loadPass(); if (!S.pass) return showSignIn();
+  try { S.test = localStorage.getItem("xc-test") === "1"; } catch (e) {}
+  call("open").then(r => {
+    if (!r.ok) { if (r.error === "no_access") return notListed(r.email); throw new Error(r.error); }
+    if (S.test && !r.test) { S.test = false; try { localStorage.removeItem("xc-test"); } catch (e) {} }
+    S.d = r; render(); notice();
+  }).catch(e => { if (e.message !== "expired") offline(openApp); });
+}
+function notice() {
+  const d = S.d; if (!d.fc) return;
+  const k = "xc-notice-" + (S.test ? "test" : d.me.email);
+  try { if (localStorage.getItem(k)) return; } catch (e) {}
+  sheet(`<div class="hd"><h3>Welcome to Xcampus</h3></div><div class="card">Xcampus records your onboarding progress for EXO.</div><div class="btns"><button class="btn" data-ok>OK</button></div>`, s => {
+    s.querySelector("[data-ok]").onclick = () => { try { localStorage.setItem(k, "1"); } catch (e) {} closeSheet(); };
+  }, true);
+}
+
+/* ---------- layout ---------- */
+function tabsFor() {
+  const d = S.d, me = d.me;
+  if (d.fc) return [["journey", "My journey"], ["know", "Need to know", d.journey.unread], ["ask", "Ask"]];
+  const t = [["people", "People"], ["ask", "Ask"]];
+  if (me.admin) t.push(["edits", "Edits", d.pendingEdits]);
+  return t;
+}
+function render() {
+  const d = S.d, me = d.me, tabs = tabsFor();
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
+  $("who").innerHTML = `${esc(me.alias || me.name || me.email)}<br>${me.tester ? `<button id="tm">${S.test ? "Exit test mode" : "Test as FC"}</button> · ` : ""}<button id="so">Sign out</button>`;
+  $("so").onclick = signOut;
+  if ($("tm")) $("tm").onclick = () => setTest(!S.test);
+  $("tabs").innerHTML = tabs.map(t => `<button data-tab="${t[0]}" class="${S.tab === t[0] ? "on" : ""}">${t[1]}${t[2] ? `<span class="badge">${t[2]}</span>` : ""}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+  testBar();
+  const v = { journey: journeyView, know: knowView, ask: askView, people: peopleView, edits: editsView }[S.tab];
+  v();
+}
+
+/* ---------- test mode (Yen Ling, Jess, Raymond) ---------- */
+function setTest(on) { S.test = on; try { on ? localStorage.setItem("xc-test", "1") : localStorage.removeItem("xc-test"); } catch (e) {} S.tab = ""; $("main").innerHTML = `<div class="card center"><span class="ldots">Switching<i>.</i><i>.</i><i>.</i></span></div>`; openApp(); }
+function testBar() {
+  const tb = $("testbar"); if (!S.test || !S.d.test) { tb.hidden = true; return; }
+  const p = S.d.test.persona || {};
+  tb.hidden = false;
+  tb.innerHTML = `<div class="row"><b>TEST MODE</b><span>Nothing here touches real records.</span>
+    <select id="tpT">${["New", "In-industry"].map(x => `<option ${p.track === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+    <label>Started <input class="n" id="tpS" type="number" min="0" value="${p.startAgo || 0}"> days ago</label>
+    <label>RNF <select id="tpR"><option value="">not yet</option><option value="x" ${p.rnfAgo !== "" && p.rnfAgo != null ? "selected" : ""}>days ago:</option></select><input class="n" id="tpRd" type="number" value="${p.rnfAgo !== "" && p.rnfAgo != null ? p.rnfAgo : 0}"></label>
+    <input id="tpA" placeholder="Additional requirement (optional)" value="${esc(p.addon || "")}" style="flex:1;min-width:160px">
+    <button class="btn rose" id="tpGo">Apply</button><button class="btn ghost" id="tpReset">Reset progress</button></div>`;
+  $("tpGo").onclick = () => { $("tpGo").disabled = true; call("persona", { track: $("tpT").value, startAgo: $("tpS").value, rnfAgo: $("tpR").value ? $("tpRd").value : "", addon: $("tpA").value }).then(r => { if (r.ok) { S.d = r; render(); toast("Test FC updated"); } else toast("Couldn't update"); }).catch(() => toast("Couldn't reach Xcampus")); };
+  $("tpReset").onclick = () => { if (!confirmInline($("tpReset"), "Tap again to clear test ticks")) return; call("reset").then(r => { if (r.ok) { S.d = r; render(); toast("Test progress cleared"); } }); };
+}
+function confirmInline(btn, msg) { if (btn.dataset.armed) return true; btn.dataset.armed = "1"; const t = btn.textContent; btn.textContent = msg; setTimeout(() => { btn.textContent = t; delete btn.dataset.armed; }, 3000); return false; }
+
+/* ---------- My journey ---------- */
+function journeyView() {
+  const d = S.d, j = d.journey, fc = d.fc, today = j.today;
+  const pct = j.total ? Math.round(j.done * 100 / j.total) : 0;
+  let h = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${esc(fc.name)}</b><span class="small muted">${j.done} of ${j.total} done</span></div><div class="prog"><i style="width:${pct}%"></i></div>
+    <div class="small muted">${fc.rnf ? `RNF date: ${dLabel(fc.rnf)}` : "Your RNF date isn't in yet. Stages 2 to 4 open once it is."}</div></div>`;
+  if (fc.ftp === "Pending completion") h += `<div class="card note small"><b>FTP:</b> your FTP is still pending completion. Inform your manager if you need help with it.</div>`;
+  const k1 = j.cards.find(c => c.nextCedli);
+  if (k1 && fc.rnf) h += `<div class="card note cedli small"><b>Next CEDLI:</b> ${esc(k1.nextCedli.label)}${k1.nextCedli.venue ? ", " + esc(k1.nextCedli.venue) : ""}. CEDLI is compulsory every month.</div>`;
+  h += `<div class="seg"><button data-v="next" class="${S.view === "next" ? "on" : ""}">What's next</button><button data-v="stage" class="${S.view === "stage" ? "on" : ""}">By stage</button></div>`;
+  const open = j.tasks.filter(t => t.open);
+  if (S.view === "next") {
+    const od = [], soon = [], later = [], nodate = [], done = [];
+    open.forEach(t => { if (t.done) done.push(t); else if (t.overdue) od.push(t); else if (t.due && daysTo(t.due, today) <= 7) soon.push(t); else if (t.due) later.push(t); else nodate.push(t); });
+    const by = (a, b) => (a.due || "9") < (b.due || "9") ? -1 : 1;
+    [[od, "Overdue", "warn"], [soon, "Due this week"], [later.sort(by), "Coming up"], [nodate, "When it applies"]].forEach(([arr, title, cls]) => {
+      if (arr.length) h += `<h2 class="sec ${cls || ""}">${title}</h2><div class="tasks">${arr.sort(by).map(t => taskHtml(t, today)).join("")}</div>`;
+    });
+    if (!od.length && !soon.length && !later.length && !nodate.length) h += `<div class="card center"><h3>All caught up</h3><p class="muted">Nothing open right now.</p></div>`;
+    if (done.length) h += `<details><summary class="sec" style="cursor:pointer;margin:18px 4px 8px;color:var(--sub);font-size:13px;text-transform:uppercase;letter-spacing:.7px">Done (${done.length})</summary><div class="tasks">${done.map(t => taskHtml(t, today)).join("")}</div></details>`;
+    const shut = j.stages.filter(s => !s.open);
+    if (shut.length) h += `<p class="small muted" style="margin:16px 4px">${shut.map(s => esc(s.name.replace(/^\d+\.\s*/, ""))).join(", ")} open${shut.length === 1 ? "s" : ""} once your RNF date is in.</p>`;
+  } else {
+    j.stages.forEach(s => {
+      const ts = j.tasks.filter(t => t.stage === s.name);
+      h += `<div class="stagehead ${s.open ? "" : "stage"}"><b>${esc(s.name)}</b><span class="small muted">${s.open ? `${s.done} of ${s.total}` : "Opens when your RNF date is in"}</span></div><div class="tasks ${s.open ? "" : "stage"}">${ts.map(t => taskHtml(t, today, !s.open)).join("")}</div>`;
+    });
+  }
+  $("main").innerHTML = h;
+  $("main").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { S.view = b.dataset.v; journeyView(); });
+  bindTasks($("main"));
+}
+function whenHtml(t, today) {
+  if (t.done) return t.doneAt ? `Done ${tLabel(t.doneAt)}` : "Done";
+  if (t.cedli) return `${t.overdue ? '<span class="od">' : ""}${esc(t.cedli.label)}${t.cedli.venue ? " · " + esc(t.cedli.venue) : ""}${t.overdue ? "</span>" : ""}`;
+  if (t.due) { const n = daysTo(t.due, today); if (n < 0) return `<span class="od">Overdue · was due ${dLabel(t.due)}</span>`; if (n === 0) return `<span class="soon">Due today</span>`; if (n <= 7) return `<span class="soon">Due ${dLabel(t.due)}</span>`; return `Due ${dLabel(t.due)}`; }
+  return esc(t.when || "");
+}
+function taskHtml(t, today, shut) {
+  const d = S.d, can = !shut && t.open && t.tickBy === "fc" && !(t.locked && !t.done) && !t.modules;
+  let who = "";
+  if (t.tickBy === "graduators") who = "Raymond or Mike ticks this when you've met the criteria.";
+  else if (t.tickBy === "core") who = "The core team ticks this after you attend.";
+  let extra = "";
+  if (t.modules) {
+    const n = t.modules.filter(m => m.done).length;
+    extra = `<div class="meta">${n} of ${t.modules.length} modules</div><ul class="mods">${t.modules.map(m => `<li><button class="tick ${m.done ? "on" : ""}" data-ref="${esc(m.ref)}" data-done="${m.done ? 1 : 0}" ${shut ? "disabled" : ""} aria-label="${esc(m.name)}"></button><span>${m.link ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.name)}</a>` : esc(m.name)}</span></li>`).join("")}</ul>`;
+  }
+  const video = /^S1-0[5-7]$/.test(t.id);
+  const where = video ? (d.fc.videoLink ? `Upload to <a href="${esc(d.fc.videoLink)}" target="_blank" rel="noopener">your batch's video folder</a>` : "Your batch's video folder link will appear here (Mike adds it).") : linkify(t.where || "");
+  return `<div class="task ${t.done ? "done" : ""}">
+    <button class="tick ${t.done ? "on" : ""} ${t.modules && !t.done && t.modules.some(m => m.done) ? "part" : ""}" ${can ? "" : "disabled"} data-ref="${esc(t.id)}" data-done="${t.done ? 1 : 0}" aria-label="Done"></button>
+    <div class="tbody"><div class="ttext">${t.addon ? '<span class="chip add" style="margin:0 6px 0 0">Additional requirement</span>' : ""}${esc(t.text)}</div>
+    <div class="meta">${whenHtml(t, today)}</div>
+    ${where && !t.done ? `<div class="where">${where}</div>` : ""}
+    ${t.locked && !t.done ? `<div class="lockmsg">Do ${esc(t.lockedBy)} first: ${esc((S.d.journey.tasks.find(x => x.id === t.lockedBy) || {}).text || "")}</div>` : ""}
+    ${who && !t.done ? `<div class="meta">${who}</div>` : ""}
+    ${extra}
+    ${t.card && S.d.journey.cards.some(c => c.id === t.card) ? `<button class="chip k" data-card="${esc(t.card)}">Need to know: ${esc(S.d.journey.cards.find(c => c.id === t.card).title)}</button>` : ""}
+    </div></div>`;
+}
+function bindTasks(root) {
+  root.querySelectorAll(".tick[data-ref]").forEach(b => b.onclick = () => {
+    if (b.disabled) return; b.disabled = true;
+    const done = b.dataset.done !== "1";
+    b.classList.toggle("on", done);
+    call("tick", { ref: b.dataset.ref, done }).then(r => {
+      if (r.ok) { S.d = r; render(); if (done) toast("Ticked"); }
+      else { b.disabled = false; b.classList.toggle("on", !done); toast(r.error === "locked" ? `Do ${r.lockedBy} first` : "Couldn't save that tick"); }
+    }).catch(() => { b.disabled = false; b.classList.toggle("on", !done); toast("Couldn't reach Xcampus"); });
+  });
+  root.querySelectorAll("[data-card]").forEach(b => b.onclick = () => openCard(b.dataset.card));
+}
+
+/* ---------- Need to know ---------- */
+function canEdit() { const me = S.d.me; return (me.admin || me.manager) && !S.test; }
+function cardHtml(c) {
+  const ed = canEdit();
+  return `<div class="card kcard ${c.got ? "" : "new"}" id="k-${esc(c.id)}">
+    ${c.got ? "" : '<span class="newtag">NEW</span>'}
+    <h3>${esc(c.title)}${ed ? ` <button class="edit" data-ed="card_title" data-row="${c.titleRow}" data-old="${esc(c.title)}">✎</button>` : ""}</h3>
+    <ul>${c.points.map(p => `<li>${linkify(p.text)}${ed ? ` <button class="edit" data-ed="card_point" data-row="${p.row}" data-old="${esc(p.text)}">✎</button>` : ""}${p.mgr ? `<div class="small" style="margin-top:3px"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Managers</span>${linkify(p.mgr)}${ed ? ` <button class="edit" data-ed="card_mgr" data-row="${p.row}" data-old="${esc(p.mgr)}">✎</button>` : ""}</div>` : ""}</li>`).join("")}</ul>
+    ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px"><b>Next CEDLI:</b> ${esc(c.nextCedli.label)}${c.nextCedli.venue ? ", " + esc(c.nextCedli.venue) : ""}</div>` : ""}
+    ${c.readMore ? `<div class="src">Read more: ${linkify(c.readMore)}</div>` : ""}
+    ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : `<div class="btns"><button class="btn rose sm" data-got="${esc(c.id)}">Got it</button></div>`) : ""}
+  </div>`;
+}
+function knowView() {
+  const cards = S.d.journey.cards.slice().sort((a, b) => (a.got ? 1 : 0) - (b.got ? 1 : 0) || a.sn - b.sn);
+  const nNew = cards.filter(c => !c.got).length;
+  $("main").innerHTML = `<p class="small muted" style="margin:2px 4px 12px">${nNew ? `${nNew} to read. Tap <b>Got it</b> once you've read each one.` : "You've read everything here. New cards appear as you move through your stages."}</p>${cards.map(cardHtml).join("")}`;
+  bindCards($("main"));
+  const unseen = cards.filter(c => !c.seen).map(c => c.id);
+  if (unseen.length) { call("seen", { cards: unseen }).catch(() => {}); unseen.forEach(id => { const c = S.d.journey.cards.find(x => x.id === id); if (c) c.seen = Date.now(); }); }
+}
+function bindCards(root) {
+  root.querySelectorAll("[data-got]").forEach(b => b.onclick = () => {
+    b.disabled = true; const id = b.dataset.got;
+    call("gotit", { card: id }).then(r => {
+      if (!r.ok) { b.disabled = false; return toast("Couldn't save"); }
+      const c = S.d.journey.cards.find(x => x.id === id); if (c) c.got = r.at || Date.now();
+      S.d.journey.unread = S.d.journey.cards.filter(x => !x.got).length;
+      const el = $("k-" + id); if (el) { el.outerHTML = cardHtml(c); bindCards($("main")); }
+      const tb = $("tabs").querySelector('[data-tab="know"]'); if (tb) tb.innerHTML = "Need to know" + (S.d.journey.unread ? `<span class="badge">${S.d.journey.unread}</span>` : "");
+    }).catch(() => { b.disabled = false; toast("Couldn't reach Xcampus"); });
+  });
+  bindEdits(root);
+}
+function openCard(id) {
+  const c = S.d.journey.cards.find(x => x.id === id); if (!c) return;
+  sheet(`<div class="hd"><h3>Need to know</h3><button class="x" data-x>×</button></div>${cardHtml(c)}`, s => { bindCards(s); s.querySelector("[data-x]").onclick = closeSheet; });
+  if (!c.seen && S.d.fc) { call("seen", { cards: [id] }).catch(() => {}); c.seen = Date.now(); }
+}
+
+/* ---------- Ask ---------- */
+let askTimer = null;
+function askView() {
+  $("main").innerHTML = `<input class="search" id="q" placeholder="Ask a question, e.g. overseas during CEDLI" value="${esc(S.q)}" autocomplete="off"><div id="res" style="margin-top:12px"></div>`;
+  const q = $("q"); q.oninput = () => { S.q = q.value; askResults(); clearTimeout(askTimer); if (q.value.trim().length >= 3) askTimer = setTimeout(() => call("ask", { q: q.value.trim() }).catch(() => {}), 1500); };
+  askResults();
+}
+function askResults() {
+  const words = S.q.toLowerCase().split(/[^a-z0-9$&]+/).filter(w => w.length > 1);
+  const lib = S.d.library || [];
+  let list = lib;
+  if (words.length) {
+    list = lib.map(l => { const hay = (l.q + " " + l.a).toLowerCase(), hq = l.q.toLowerCase(); let s = 0; words.forEach(w => { if (hq.includes(w)) s += 3; else if (hay.includes(w)) s += 1; }); return [s, l]; })
+      .filter(x => x[0] >= Math.max(1, Math.ceil(words.length * .6))).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  }
+  const ed = canEdit();
+  const head = words.length ? `<p class="small muted" style="margin:0 4px 8px">${list.length ? `${list.length} answer${list.length > 1 ? "s" : ""}` : "No answer yet. Ask your manager, and we'll add it here."}</p>` : `<p class="small muted" style="margin:0 4px 8px">Type a few words, or browse all ${lib.length} answers below.</p>`;
+  $("res").innerHTML = head + list.slice(0, words.length ? 30 : 200).map(l => `<details class="qa" data-q="${esc(l.id)}"><summary><span>${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</span></summary><div class="ans">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}${l.source ? `<div class="src">Source: ${linkify(l.source)}</div>` : ""}</div></details>`).join("");
+  $("res").querySelectorAll("details").forEach(dt => dt.addEventListener("toggle", () => { if (dt.open) call("ask", { open: dt.dataset.q, q: S.q.trim() }).catch(() => {}); }));
+  bindEdits($("res"));
+}
+
+/* ---------- ✎ edits ---------- */
+function bindEdits(root) {
+  root.querySelectorAll("[data-ed]").forEach(b => b.onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    const old = b.dataset.old;
+    sheet(`<div class="hd"><h3>Edit</h3><button class="x" data-x>×</button></div>
+      <textarea class="ed" id="edT">${esc(old)}</textarea>
+      <p class="small muted">${S.d.me.admin ? "Your edit goes live straight away and is written back to the Sheet." : "Your edit goes to Yen Ling for approval before it goes live."}</p>
+      <div class="btns"><button class="btn" id="edS">${S.d.me.admin ? "Save" : "Send for approval"}</button></div>`, s => {
+      s.querySelector("[data-x]").onclick = closeSheet;
+      $("edS").onclick = () => {
+        const text = $("edT").value.trim(); if (!text || text === old) return closeSheet();
+        $("edS").disabled = true;
+        call("edit", { field: b.dataset.ed, row: Number(b.dataset.row), old, text }).then(r => {
+          if (!r.ok) { $("edS").disabled = false; return toast(r.error === "changed" ? "Someone changed this in the Sheet. Reload and try again." : "Couldn't save"); }
+          closeSheet(); toast(r.applied ? "Saved" : "Sent to Yen Ling for approval");
+          if (r.applied) openApp();
+        }).catch(() => { $("edS").disabled = false; toast("Couldn't reach Xcampus"); });
+      };
+    });
+  });
+}
+function editsView() {
+  $("main").innerHTML = `<div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div>`;
+  call("edits").then(r => { if (!r.ok) return; drawEdits(r.edits); });
+}
+function drawEdits(list) {
+  S.d.pendingEdits = list.length;
+  $("main").innerHTML = list.length ? list.map(e => `<div class="card"><div class="small muted">${esc(e.ref)} · ${esc(e.where)} · from ${esc(e.by)}</div>
+    <div class="small" style="margin-top:6px"><b>Now</b><div style="white-space:pre-line">${esc(e.old)}</div></div>
+    <div class="small" style="margin-top:6px"><b>Suggested</b><div style="white-space:pre-line">${esc(e.text)}</div></div>
+    <div class="btns"><button class="btn sm" data-ap="${esc(e.id)}">Approve</button><button class="btn ghost sm" data-rj="${esc(e.id)}">Reject</button></div></div>`).join("")
+    : `<div class="card center"><h3>No edits waiting</h3><p class="muted">Managers' suggested edits appear here for you to approve.</p></div>`;
+  const go = (id, approve) => call("decide", { id, approve }).then(r => { if (r.ok) { drawEdits(r.edits); toast(approve ? "Approved and live" : "Rejected"); render(); } else toast(r.error === "changed" ? "The Sheet changed since. Edit it directly." : "Couldn't save"); });
+  $("main").querySelectorAll("[data-ap]").forEach(b => b.onclick = () => go(b.dataset.ap, true));
+  $("main").querySelectorAll("[data-rj]").forEach(b => b.onclick = () => go(b.dataset.rj, false));
+}
+
+/* ---------- People (core team) ---------- */
+function peopleView() {
+  $("main").innerHTML = `<div class="btns" style="margin:0 0 12px"><button class="btn" id="addP">+ Add inductee</button><button class="btn ghost" id="bat">Batches</button></div><div id="plist"><div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div></div>`;
+  $("addP").onclick = () => personSheet(null);
+  $("bat").onclick = batchSheet;
+  call("people").then(r => { if (!r.ok) return; S.people = r.people; S.d.batches = r.batches; drawPeople(); }).catch(() => toast("Couldn't reach Xcampus"));
+}
+function drawPeople() {
+  const act = S.people.filter(p => p.active !== "No" && !p.test), off = S.people.filter(p => p.active === "No" && !p.test), tst = S.people.filter(p => p.test);
+  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
+    <div class="small muted">${esc(p.track)}${p.batch ? " · " + esc(p.batch) : ""} · ${esc(p.stage)}</div></div>
+    <div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}${p.test ? "" : `<br>SUP: ${esc(p.sup)}`}</div></div>`;
+  $("plist").innerHTML = (act.length ? `<div class="tasks">${act.map(row).join("")}</div>` : `<div class="card center"><h3>No inductees yet</h3><p class="muted">Tap “Add inductee” to start.</p></div>`) + (off.length ? `<h2 class="sec">Inactive</h2><div class="tasks">${off.map(row).join("")}</div>` : "")
+    + (tst.length ? `<h2 class="sec">Test FCs (only Yen Ling, Jess and Raymond see these)</h2><div class="tasks">${tst.map(row).join("")}</div>` : "");
+  $("plist").querySelectorAll("[data-pid]").forEach(el => el.onclick = () => openPerson(el.dataset.pid));
+}
+function openPerson(id) {
+  sheet(`<div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div>`);
+  call("person", { id }).then(r => { if (!r.ok) return toast("Couldn't open"); personSheet(r); }).catch(() => toast("Couldn't reach Xcampus"));
+}
+function personSheet(r) {
+  const d = S.d, p = r ? r.person : { track: "New", sup: "Not started", ftp: "Unsure", active: "Yes", start: new Date().toISOString().slice(0, 10) };
+  const opt = (arr, v) => arr.map(x => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
+  const mgrs = (d.coreList || []).filter(c => ["Xu Mingbao Edmund", "Tan Si Yan Jess", "Teo Yu Hao Shayne", "Xu Jing Jie Raymond", "Li Yichuan Mike", "Khoo Chuan Zheng Zachary"].includes(c.name)).map(c => c.alias);
+  const batches = (d.batches || []).map(b => b.name);
+  let h = `<div class="hd"><h3>${r ? esc(p.name) : "Add inductee"}</h3><button class="x" data-x>×</button></div>
+  ${p.test ? `<div class="card small" style="border-color:#c9b3ea;background:#f6f1fd"><b>Test FC.</b> Nothing here touches real records. Its owner changes the track, start and RNF from their own Test mode bar. You can tick on their behalf to try the monitoring side.</div>` : ""}
+  <div class="card" ${p.test ? "hidden" : ""}><div class="f">
+    <label class="w">Full name<input id="pN" value="${esc(p.name || "")}"></label>
+    <label class="w">Personal Gmail (their sign-in)<input id="pG" type="email" value="${esc(p.gmail || "")}"></label>
+    <label>Track<select id="pT">${opt(d.tracks || ["New", "In-industry"], p.track)}</select></label>
+    <label>Batch<select id="pB"><option value="">(none)</option>${opt(batches, p.batch)}</select></label>
+    <label>Mentor<input id="pM" value="${esc(p.mentor || "")}" placeholder="Alias"></label>
+    <label>Manager<select id="pMg"><option value="">(choose)</option>${opt(mgrs, p.manager)}</select></label>
+    <label>OL<input id="pO" value="${esc(p.ol || "")}" placeholder="Alias"></label>
+    <label>Induction start<input id="pS" type="date" value="${esc(p.start || "")}"></label>
+    <label>RNF date<input id="pR" type="date" value="${esc(p.rnf || "")}"></label>
+    <label>FTP status<select id="pF">${opt(d.ftpStatus || [], p.ftp)}</select></label>
+    <label>Start-Up Package<select id="pSup">${opt(d.supStatus || [], p.sup)}</select></label>
+    <label>Active<select id="pA">${opt(["Yes", "No"], p.active)}</select></label>
+    <label class="w">Additional requirement (only this FC, their mentor/OL and core team see it)<textarea id="pAdd">${esc(p.addon || "")}</textarea></label>
+    <label class="w">Notes (core team only)<textarea id="pNo">${esc(p.notes || "")}</textarea></label>
+  </div><div class="btns"><button class="btn" id="pSave">${r ? "Save changes" : "Add inductee"}</button></div></div>`;
+  if (r) {
+    const j = r.journey, today = j.today;
+    h += `<h2 class="sec">Progress · ${j.done} of ${j.total}</h2><div class="tasks">${j.tasks.filter(t => t.open).map(t => `<div class="task ${t.done ? "done" : ""}"><button class="tick ${t.done ? "on" : ""}" data-for="${esc(t.id)}" data-done="${t.done ? 1 : 0}" ${t.modules ? "disabled" : ""}></button><div class="tbody"><div class="ttext">${t.addon ? '<span class="chip add" style="margin:0 6px 0 0">Additional</span>' : ""}${esc(t.text)}</div><div class="meta">${whenHtml(t, today)}${t.modules ? ` · ${t.modules.filter(m => m.done).length}/${t.modules.length} modules` : ""}</div></div></div>`).join("")}</div>`;
+    h += `<h2 class="sec">Manager tasks</h2><div class="tasks">${r.mtasks.map(m => `<div class="task ${m.done ? "done" : ""}"><button class="tick ${m.done ? "on" : ""}" data-mt="${esc(m.id)}" data-done="${m.done ? 1 : 0}" ${m.auto ? "disabled" : ""}></button><div class="tbody"><div class="ttext">${esc(m.text)}</div><div class="meta">${m.done ? "Done " + tLabel(m.at) : esc(m.when)} · reminder: ${esc(m.to)}</div></div></div>`).join("")}</div>`;
+    h += `<h2 class="sec">Need to know · read</h2><div class="card small">${j.cards.map(c => `<div style="padding:3px 0">${c.got ? "✓" : "○"} ${esc(c.title)} <span class="muted">${c.got ? "Got it " + tLabel(c.got) : c.seen ? "shown " + tLabel(c.seen) + ", not acknowledged" : "not opened yet"}</span></div>`).join("")}</div>`;
+    h += `<h2 class="sec">Record</h2><div class="card"><ul class="tl">${r.timeline.length ? r.timeline.map(e => `<li><time>${tLabel(e.t)}</time>${esc(evText(e, j))}</li>`).join("") : "<li>Nothing yet</li>"}</ul></div>`;
+  }
+  sheet(h, s => {
+    s.querySelector("[data-x]").onclick = () => { closeSheet(); if (S.tab === "people") peopleView(); };
+    if (p.test) $("pSave").onclick = null; else $("pSave").onclick = () => {
+      const person = { id: r ? p.id : "", name: $("pN").value, gmail: $("pG").value, track: $("pT").value, batch: $("pB").value, mentor: $("pM").value, manager: $("pMg").value, ol: $("pO").value, start: $("pS").value, rnf: $("pR").value, ftp: $("pF").value, sup: $("pSup").value, active: $("pA").value, addon: $("pAdd").value, notes: $("pNo").value };
+      $("pSave").disabled = true;
+      call("save_person", { person }).then(x => {
+        $("pSave").disabled = false;
+        if (!x.ok) return toast({ name: "Type their name", gmail: "Check the Gmail address", gmail_used: `That Gmail is already used by ${x.by}` }[x.error] || "Couldn't save");
+        toast(r ? "Saved" : "Added"); personSheet(x);
+      }).catch(() => { $("pSave").disabled = false; toast("Couldn't reach Xcampus"); });
+    };
+    s.querySelectorAll("[data-for]").forEach(b => b.onclick = () => { if (b.disabled) return; b.disabled = true; call("tick_for", { id: p.id, ref: b.dataset.for, done: b.dataset.done !== "1" }).then(x => { if (x.ok) personSheet(x); else { b.disabled = false; toast(x.error === "not_allowed" ? "Only Raymond or Mike can tick onboarding to the Core Group" : "Couldn't save"); } }); });
+    s.querySelectorAll("[data-mt]").forEach(b => b.onclick = () => { if (b.disabled) return; b.disabled = true; call("mtick", { id: p.id, ref: b.dataset.mt, done: b.dataset.done !== "1" }).then(x => { if (x.ok) personSheet(x); else b.disabled = false; }); });
+  });
+}
+function evText(e, j) {
+  const t = (j.tasks.find(x => x.id === String(e.ref).split("#")[0]) || {}).text, c = (j.cards.find(x => x.id === e.ref) || {}).title;
+  const by = e.by && e.detail === "on behalf" ? ` (by ${e.by})` : "";
+  return ({ tick: `Ticked: ${t || e.ref}${e.ref.includes("#") ? " · module " + e.ref.split("#")[1] : ""}${by}`, untick: `Unticked: ${t || e.ref}${by}`, seen: `Shown card: ${c || e.ref}`, gotit: `Got it: ${c || e.ref}`, search: `Searched: “${e.detail}”`, open: `Opened answer ${e.ref}${e.detail ? ` (searched “${e.detail}”)` : ""}`, signin: "Signed in", added: `Added to Xcampus (${e.detail})`, rnf_set: `RNF date set: ${e.detail}`, sup: `Start-Up Package: ${e.detail}`, gmail_change: `Gmail changed: ${e.detail}. Re-grant access to the new email.`, addon: `Additional requirement ${e.detail}`, mtick: `Manager task done: ${e.ref}`, muntick: `Manager task unticked: ${e.ref}` })[e.type] || `${e.type} ${e.ref}`;
+}
+function batchSheet() {
+  const list = S.d.batches || [];
+  sheet(`<div class="hd"><h3>Induction batches</h3><button class="x" data-x>×</button></div>
+    ${list.map((b, i) => `<div class="card"><b>${esc(b.name)}</b>${b.start ? ` <span class="small muted">· starts ${dLabel(b.start)}</span>` : ""}<div class="f" style="margin-top:8px"><label class="w">Video folder link (Mike)<input data-bl="${i}" value="${esc(b.link)}" placeholder="https://drive.google.com/…"></label></div><div class="btns"><button class="btn sm" data-bs="${i}">Save link</button></div></div>`).join("")}
+    <div class="card"><b>New batch</b><div class="f" style="margin-top:8px"><label>Name<input id="bN" placeholder="e.g. Jan 2027"></label><label>Start date<input id="bS" type="date"></label></div><p class="small muted">Mike gets an email asking for the video folder link.</p><div class="btns"><button class="btn" id="bAdd">Add batch</button></div></div>`, s => {
+    s.querySelector("[data-x]").onclick = closeSheet;
+    s.querySelectorAll("[data-bs]").forEach(b => b.onclick = () => { const i = Number(b.dataset.bs); call("batch", { name: list[i].name, link: s.querySelector(`[data-bl="${i}"]`).value.trim() }).then(r => { if (r.ok) { S.d.batches = r.batches; toast("Saved"); } }); });
+    $("bAdd").onclick = () => { const n = $("bN").value.trim(); if (!n) return toast("Name the batch"); call("batch", { name: n, start: $("bS").value }).then(r => { if (r.ok) { S.d.batches = r.batches; batchSheet(); toast("Batch added"); } }); };
+  });
+}
+
+/* ---------- sheet ---------- */
+function sheet(html, bind, modal) {
+  closeSheet();
+  const sh = document.createElement("div"); sh.className = "shade"; sh.id = "shade";
+  sh.innerHTML = `<div class="sheet">${html}</div>`;
+  if (!modal) sh.addEventListener("click", e => { if (e.target === sh) closeSheet(); });
+  document.body.appendChild(sh); document.body.style.overflow = "hidden";
+  if (bind) bind(sh);
+}
+function closeSheet() { const s = $("shade"); if (s) s.remove(); document.body.style.overflow = ""; }
+
+openApp();
+</script>
+</body>
+</html>
