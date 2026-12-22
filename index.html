@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="e200041d47">
+<meta name="xc-build" content="216f57f25e">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -396,7 +396,7 @@ function cardHtml(c) {
     <h3>${esc(c.title)}${ed ? ` <button class="edit" data-ed="card_title" data-row="${c.titleRow}" data-old="${esc(c.title)}">✎</button>` : ""}</h3>
     <ul>${c.points.map(p => `<li>${lines(p.text)}${ed ? ` <button class="edit" data-ed="card_point" data-row="${p.row}" data-old="${esc(p.text)}">✎</button>` : ""}${p.mgr ? `<div class="small" style="margin-top:3px"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Managers</span>${lines(p.mgr)}${ed ? ` <button class="edit" data-ed="card_mgr" data-row="${p.row}" data-old="${esc(p.mgr)}">✎</button>` : ""}</div>` : ""}</li>`).join("")}</ul>
     ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px"><b>Next CEDLI:</b> ${esc(c.nextCedli.label)}${c.nextCedli.venue ? ", " + esc(c.nextCedli.venue) : ""}</div>` : ""}
-    ${c.readMore ? `<div class="src">Read more: ${linkify(c.readMore)}</div>` : ""}
+    ${c.readMore ? `<div class="src">Read more: ${c.readLink ? `<a href="${esc(c.readLink)}" target="_blank" rel="noopener">${esc(c.readMore)}</a>` : linkify(c.readMore)}</div>` : ""}
     ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : `<button class="gotbtn" data-got="${esc(c.id)}"><span class="ck">✓</span>Got it</button><div class="gotnote">Tap once you've read and understood this.</div>`) : ""}
   </div>`;
 }
@@ -444,7 +444,7 @@ function askResults() {
   }
   const ed = canEdit();
   const head = words.length ? `<p class="small muted" style="margin:0 4px 8px">${list.length ? `${list.length} answer${list.length > 1 ? "s" : ""}` : "No answer yet. Ask your manager, and we'll add it here."}</p>` : `<p class="small muted" style="margin:0 4px 8px">Type a few words, or browse all ${lib.length} answers below.</p>`;
-  $("res").innerHTML = head + list.slice(0, words.length ? 30 : 200).map(l => `<details class="qa" data-q="${esc(l.id)}"><summary><span>${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</span></summary><div class="ans">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}${l.source ? `<div class="src">Source: ${linkify(l.source)}</div>` : ""}</div></details>`).join("");
+  $("res").innerHTML = head + list.slice(0, words.length ? 30 : 200).map(l => `<details class="qa" data-q="${esc(l.id)}"><summary><span>${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</span></summary><div class="ans">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}${l.source ? `<div class="src">Source: ${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.source.replace(/:\s*https?:\/\/\S+/, ""))}</a>` : linkify(l.source)}</div>` : ""}</div></details>`).join("");
   $("res").querySelectorAll("details").forEach(dt => dt.addEventListener("toggle", () => { if (dt.open) call("ask", { open: dt.dataset.q, q: S.q.trim() }).catch(() => {}); }));
   bindEdits($("res"));
 }
