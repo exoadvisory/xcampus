@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="9f4b7aa05d">
+<meta name="xc-build" content="e200041d47">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -139,7 +139,7 @@ textarea.ed{width:100%;min-height:80px;border:1px solid var(--rose);border-radiu
 
 <script>
 const XC = { exec: "https://script.google.com/macros/s/AKfycbwRuDNpPkGJUCShKvv8dVAJ3CXBYjJcVM5fQazUbdEgicW24V1lvHCtzHYoR0oL_DoB/exec", clientId: "59034813519-lkjpdu54vmkhvrjqccc540v11cm0fghk.apps.googleusercontent.com" };
-const S = { pass: null, d: null, tab: "", test: false, view: "next", q: "", gis: null, editing: null, people: null };
+const S = { pass: null, d: null, tab: "", test: false, view: "up", q: "", gis: null, editing: null, people: null };
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -275,16 +275,17 @@ function journeyView() {
   if (fc.ftp === "Pending completion") h += `<div class="card note small"><b>FTP:</b> your FTP is still pending completion. Inform your manager if you need help with it.</div>`;
   const k1 = j.cards.find(c => c.nextCedli);
   if (k1 && fc.rnf) h += `<div class="card note cedli small"><b>Next CEDLI:</b> ${esc(k1.nextCedli.label)}${k1.nextCedli.venue ? ", " + esc(k1.nextCedli.venue) : ""}. CEDLI is compulsory every month.</div>`;
-  h += `<div class="seg"><button data-v="next" class="${S.view === "next" ? "on" : ""}">What's next</button><button data-v="stage" class="${S.view === "stage" ? "on" : ""}">By stage</button></div>`;
+  h += `<div class="seg"><button data-v="up" class="${S.view === "up" ? "on" : ""}">Up next</button><button data-v="next" class="${S.view === "next" ? "on" : ""}">All tasks</button><button data-v="stage" class="${S.view === "stage" ? "on" : ""}">By stage</button></div>`;
   const open = j.tasks.filter(t => t.open);
+  if (S.view === "up") { $("main").innerHTML = h + upNextHtml(); bindUp(); $("main").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { S.view = b.dataset.v; journeyView(); }); return; }
   if (S.view === "next") {
-    const od = [], soon = [], later = [], nodate = [], done = [];
-    open.forEach(t => { if (t.done) done.push(t); else if (t.overdue) od.push(t); else if (t.due && daysTo(t.due, today) <= 7) soon.push(t); else if (t.due) later.push(t); else nodate.push(t); });
+    const od = [], behind = [], soon = [], later = [], nodate = [], done = [];
+    open.forEach(t => { if (t.done) done.push(t); else if (t.overdue) od.push(t); else if (t.behind) behind.push(t); else if (t.due && daysTo(t.due, today) <= 7) soon.push(t); else if (t.due) later.push(t); else nodate.push(t); });
     const by = (a, b) => (a.due || "9") < (b.due || "9") ? -1 : 1;
-    [[od, "Overdue", "warn"], [soon, "Due this week"], [later.sort(by), "Coming up"], [nodate, "When it applies"]].forEach(([arr, title, cls]) => {
+    [[od, "Overdue", "warn"], [behind, "Past the recommended date"], [soon, "This week"], [later.sort(by), "Coming up"], [nodate, "When it applies"]].forEach(([arr, title, cls]) => {
       if (arr.length) h += `<h2 class="sec ${cls || ""}">${title}</h2><div class="tasks">${arr.sort(by).map(t => taskHtml(t, today)).join("")}</div>`;
     });
-    if (!od.length && !soon.length && !later.length && !nodate.length) h += `<div class="card center"><h3>All caught up</h3><p class="muted">Nothing open right now.</p></div>`;
+    if (!od.length && !behind.length && !soon.length && !later.length && !nodate.length) h += `<div class="card center"><h3>All caught up</h3><p class="muted">Nothing open right now.</p></div>`;
     if (done.length) h += `<details><summary class="sec" style="cursor:pointer;margin:18px 4px 8px;color:var(--sub);font-size:13px;text-transform:uppercase;letter-spacing:.7px">Done (${done.length}) · tap to see or untick</summary><div class="tasks">${done.map(t => taskHtml(t, today)).join("")}</div></details>`;
     const shut = j.stages.filter(s => !s.open);
     if (shut.length) h += `<p class="small muted" style="margin:16px 4px">${shut.map(s => esc(s.name.replace(/^\d+\.\s*/, ""))).join(", ")} open${shut.length === 1 ? "s" : ""} once your RNF date is in.</p>`;
@@ -301,7 +302,8 @@ function journeyView() {
 function whenHtml(t, today) {
   if (t.done) return t.doneAt ? `Done ${tLabel(t.doneAt)}` : "Done";
   if (t.cedli) return `${t.overdue ? '<span class="od">' : ""}${esc(t.cedli.label)}${t.cedli.venue ? " · " + esc(t.cedli.venue) : ""}${t.overdue ? "</span>" : ""}`;
-  if (t.due) { const n = daysTo(t.due, today); if (n < 0) return `<span class="od">Overdue · was due ${dLabel(t.due)}</span>`; if (n === 0) return `<span class="soon">Due today</span>`; if (n <= 7) return `<span class="soon">Due ${dLabel(t.due)}</span>`; return `Due ${dLabel(t.due)}`; }
+  if (t.due && t.firm) { const n = daysTo(t.due, today); if (n < 0) return `<span class="od">Overdue · was due ${dLabel(t.due)}</span>`; if (n === 0) return `<span class="soon">Due today</span>`; if (n <= 7) return `<span class="soon">Due ${dLabel(t.due)}</span>`; return `Due ${dLabel(t.due)}`; }
+  if (t.due) { const n = daysTo(t.due, today); if (n < 0) return `<span class="soon">Recommended date passed (${dLabel(t.due)}) · do it when you can</span>`; if (n === 0) return `Recommended by today`; return `Recommended by ${dLabel(t.due)}`; }
   return esc(t.when || "");
 }
 function taskHtml(t, today, shut) {
@@ -338,6 +340,51 @@ function bindTasks(root) {
     }).catch(() => { b.disabled = false; b.classList.toggle("on", !done); toast("Couldn't reach Xcampus"); });
   });
   root.querySelectorAll("[data-card]").forEach(b => b.onclick = () => openCard(b.dataset.card));
+}
+
+/* ---------- Up next: one thing at a time ---------- */
+// queue = open tasks the FC can act on (most urgent first), each preceded by its unread card; then any other unread cards.
+// "I'll come back later" moves an item to the back for this visit (and is logged).
+function laterKey() { return "xc-later-" + (S.test ? "test" : S.d.me.email); }
+function laterList() { try { return JSON.parse(sessionStorage.getItem(laterKey()) || "[]"); } catch (e) { return []; } }
+function queue() {
+  const j = S.d.journey, today = j.today, cards = {}, used = {};
+  j.cards.forEach(c => cards[c.id] = c);
+  const rank = t => t.overdue ? 0 : t.behind ? 1 : (t.due ? 2 : 3);
+  const tasks = j.tasks.filter(t => t.open && !t.done && t.tickBy === "fc" && !t.locked)
+    .sort((a, b) => rank(a) - rank(b) || (a.due || "9") .localeCompare(b.due || "9") || a.sn - b.sn);
+  const q = [];
+  tasks.forEach(t => { const c = t.card && cards[t.card]; if (c && !c.got && !used[c.id]) { used[c.id] = 1; q.push({ kind: "card", id: c.id, c }); } q.push({ kind: "task", id: t.id, t }); });
+  j.cards.filter(c => !c.got && !used[c.id]).sort((a, b) => a.sn - b.sn).forEach(c => q.push({ kind: "card", id: c.id, c }));
+  const later = laterList(), front = q.filter(x => !later.includes(x.kind + ":" + x.id)), back = later.map(k => q.find(x => x.kind + ":" + x.id === k)).filter(Boolean);
+  return front.concat(back);
+}
+function upNextHtml() {
+  const q = queue(), j = S.d.journey;
+  if (!q.length) {
+    const nextDue = j.tasks.filter(t => t.open && !t.done && t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
+    return `<div class="card center"><h3>All caught up for now</h3><p class="muted">${nextDue ? `Next: ${esc(nextDue.text)}, due ${dLabel(nextDue.due)}.` : "Nothing open right now. New steps appear as you move through your stages."}</p><div class="btns" style="justify-content:center"><button class="btn ghost" data-v="next">See everything</button></div></div>`;
+  }
+  const x = q[0], n = `<div class="small muted" style="margin:2px 4px 8px">${q.length === 1 ? "Last one" : `1 of ${q.length}`}</div>`;
+  let body;
+  if (x.kind === "card") body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">NEED TO KNOW</div>${cardHtml(x.c)}`;
+  else body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">TO DO</div><div class="tasks up">${taskHtml(x.t, j.today)}</div>${x.t.modules ? "" : `<button class="gotbtn" data-done-up="${esc(x.t.id)}"><span class="ck">✓</span>Done</button>`}`;
+  return n + body + `<button class="btn ghost" data-later="${esc(x.kind + ":" + x.id)}" style="width:100%;justify-content:center;margin-top:10px;padding:12px">I'll come back later</button>
+    <p class="small muted" style="text-align:center;margin-top:14px"><a href="#" data-v="next">See everything</a></p>`;
+}
+function bindUp() {
+  const m = $("main");
+  bindTasks(m); bindCards(m);
+  m.querySelectorAll("[data-got]").forEach(b => { const f = b.onclick; b.onclick = () => { f(); setTimeout(() => { if (S.view === "up" && S.tab === "journey") journeyView(); }, 700); }; });
+  m.querySelectorAll("[data-done-up]").forEach(b => b.onclick = () => { const tk = m.querySelector(`.tick[data-ref="${b.dataset.doneUp}"]`); if (tk) tk.click(); });
+  m.querySelectorAll("[data-later]").forEach(b => b.onclick = () => {
+    const k = b.dataset.later, l = laterList().filter(x => x !== k); l.push(k);
+    try { sessionStorage.setItem(laterKey(), JSON.stringify(l)); } catch (e) {}
+    call("later", { ref: k.split(":")[1] }).catch(() => {});
+    journeyView(); toast("Okay, it's saved for later");
+  });
+  m.querySelectorAll("a[data-v]").forEach(a => a.onclick = e => { e.preventDefault(); S.view = "next"; journeyView(); });
+  const c = m.querySelector(".kcard"); if (c && S.d.fc) { const id = c.id.slice(2), k = S.d.journey.cards.find(x => x.id === id); if (k && !k.seen) { call("seen", { cards: [id] }).catch(() => {}); k.seen = Date.now(); } }
 }
 
 /* ---------- Need to know ---------- */
@@ -449,7 +496,7 @@ function peopleView() {
 }
 function drawPeople() {
   const act = S.people.filter(p => p.active !== "No" && !p.test), off = S.people.filter(p => p.active === "No" && !p.test), tst = S.people.filter(p => p.test);
-  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
+  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.behind ? `<span class="pill un">${p.behind} past recommended</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
     <div class="small muted">${esc(p.track)}${p.batch ? " · " + esc(p.batch) : ""} · ${esc(p.stage)}</div></div>
     <div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}${p.test ? "" : `<br>SUP: ${esc(p.sup)}`}</div></div>`;
   $("plist").innerHTML = (act.length ? `<div class="tasks">${act.map(row).join("")}</div>` : `<div class="card center"><h3>No inductees yet</h3><p class="muted">Tap “Add inductee” to start.</p></div>`) + (off.length ? `<h2 class="sec">Inactive</h2><div class="tasks">${off.map(row).join("")}</div>` : "")
@@ -508,7 +555,7 @@ function personSheet(r) {
 function evText(e, j) {
   const t = (j.tasks.find(x => x.id === String(e.ref).split("#")[0]) || {}).text, c = (j.cards.find(x => x.id === e.ref) || {}).title;
   const by = e.by && e.detail === "on behalf" ? ` (by ${e.by})` : "";
-  return ({ tick: `Ticked: ${t || e.ref}${e.ref.includes("#") ? " · module " + e.ref.split("#")[1] : ""}${by}`, untick: `Unticked: ${t || e.ref}${by}`, seen: `Shown card: ${c || e.ref}`, gotit: `Got it: ${c || e.ref}`, search: `Searched: “${e.detail}”`, open: `Opened answer ${e.ref}${e.detail ? ` (searched “${e.detail}”)` : ""}`, signin: "Signed in", added: `Added to Xcampus (${e.detail})`, rnf_set: `RNF date set: ${e.detail}`, sup: `Start-Up Package: ${e.detail}`, gmail_change: `Gmail changed: ${e.detail}. Re-grant access to the new email.`, addon: `Additional requirement ${e.detail}`, mtick: `Manager task done: ${e.ref}`, muntick: `Manager task unticked: ${e.ref}` })[e.type] || `${e.type} ${e.ref}`;
+  return ({ tick: `Ticked: ${t || e.ref}${e.ref.includes("#") ? " · module " + e.ref.split("#")[1] : ""}${by}`, untick: `Unticked: ${t || e.ref}${by}`, seen: `Shown card: ${c || e.ref}`, gotit: `Got it: ${c || e.ref}`, search: `Searched: “${e.detail}”`, open: `Opened answer ${e.ref}${e.detail ? ` (searched “${e.detail}”)` : ""}`, signin: "Signed in", later: `Chose “come back later”: ${t || c || e.ref}`, added: `Added to Xcampus (${e.detail})`, rnf_set: `RNF date set: ${e.detail}`, sup: `Start-Up Package: ${e.detail}`, gmail_change: `Gmail changed: ${e.detail}. Re-grant access to the new email.`, addon: `Additional requirement ${e.detail}`, mtick: `Manager task done: ${e.ref}`, muntick: `Manager task unticked: ${e.ref}` })[e.type] || `${e.type} ${e.ref}`;
 }
 function batchSheet() {
   const list = S.d.batches || [];
