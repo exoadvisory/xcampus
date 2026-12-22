@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="216f57f25e">
+<meta name="xc-build" content="40f672f6b0">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -375,7 +375,6 @@ function upNextHtml() {
 function bindUp() {
   const m = $("main");
   bindTasks(m); bindCards(m);
-  m.querySelectorAll("[data-got]").forEach(b => { const f = b.onclick; b.onclick = () => { f(); setTimeout(() => { if (S.view === "up" && S.tab === "journey") journeyView(); }, 700); }; });
   m.querySelectorAll("[data-done-up]").forEach(b => b.onclick = () => { const tk = m.querySelector(`.tick[data-ref="${b.dataset.doneUp}"]`); if (tk) tk.click(); });
   m.querySelectorAll("[data-later]").forEach(b => b.onclick = () => {
     const k = b.dataset.later, l = laterList().filter(x => x !== k); l.push(k);
@@ -415,7 +414,8 @@ function bindCards(root) {
       if (!r.ok) { b.disabled = false; return toast("Couldn't save"); }
       const c = S.d.journey.cards.find(x => x.id === id); if (c) c.got = r.at || Date.now();
       S.d.journey.unread = S.d.journey.cards.filter(x => !x.got).length;
-      const el = $("k-" + id); if (el) { el.outerHTML = cardHtml(c); bindCards($("main")); }
+      if (S.tab === "journey" && S.view === "up" && $("main").querySelector("#k-" + id)) { const el = $("k-" + id); el.outerHTML = cardHtml(c); setTimeout(() => { if (S.tab === "journey" && S.view === "up") journeyView(); }, 600); }
+      else { const el = $("k-" + id); if (el) { el.outerHTML = cardHtml(c); bindCards($("main")); } }
       const tb = $("tabs").querySelector('[data-tab="know"]'); if (tb) tb.innerHTML = "Need to know" + (S.d.journey.unread ? `<span class="badge">${S.d.journey.unread}</span>` : "");
     }).catch(() => { b.disabled = false; toast("Couldn't reach Xcampus"); });
   });
