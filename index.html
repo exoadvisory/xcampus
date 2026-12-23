@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="a4574ef9e4">
+<meta name="xc-build" content="b3de3b31f7">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -266,6 +266,7 @@ function notice() {
 function tabsFor() {
   const d = S.d, me = d.me;
   if (d.fc) return [["journey", "My journey"], ["know", "Need to know", d.journey.unread], ["ask", "Ask Xcampus"]];
+  if (d.me.role === "mentor") return [["mentees", "My mentees", (d.mentees || []).reduce((n, x) => n + (x.toConfirm || 0), 0)], ["ask", "Ask Xcampus"]];
   const t = [["people", "People"], ["ask", "Ask Xcampus"]];
   if (me.admin) t.push(["edits", "Edits", (d.pendingEdits || 0) + (d.openQuestions || 0)]);
   return t;
@@ -279,7 +280,7 @@ function render() {
   $("tabs").innerHTML = tabs.map(t => `<button data-tab="${t[0]}" class="${S.tab === t[0] ? "on" : ""}">${t[1]}${t[2] ? `<span class="badge">${t[2]}</span>` : ""}</button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
   testBar();
-  const v = { journey: journeyView, know: knowView, ask: askView, people: peopleView, edits: editsView }[S.tab];
+  const v = { journey: journeyView, know: knowView, ask: askView, people: peopleView, edits: editsView, mentees: menteesView }[S.tab];
   v();
   dockState();
 }
@@ -345,7 +346,9 @@ function journeyView() {
   dockState();
 }
 function whenHtml(t, today) {
-  if (t.done) return t.doneAt ? `Done ${tLabel(t.doneAt)}` : "Done";
+  if (t.done) return t.doneAt ? (t.needsMentor ? `Confirmed ${tLabel(t.doneAt)}` : `Done ${tLabel(t.doneAt)}`) : "Done";
+  if (t.claimed) return `<span class="soon">${t.video ? "Submitted · waiting for Pass / Redo" : `Waiting for ${esc(t.mentor || "your mentor")} to confirm`}</span>`;
+  if (t.redoAt) return `<span class="od">Redo requested · ${tLabel(t.redoAt)}. Record it again, then tick to resubmit.</span>`;
   if (t.cedli) return `${t.overdue ? '<span class="od">' : ""}${cedliLine(t.cedli)}${t.overdue ? "</span>" : ""}${t.done ? "" : calPrompt()}`;
   if (t.due && t.firm) { const n = daysTo(t.due, today); if (n < 0) return `<span class="od">Overdue · was due ${dLabel(t.due)}</span>`; if (n === 0) return `<span class="soon">Due today</span>`; if (n <= 7) return `<span class="soon">Due ${dLabel(t.due)}</span>`; return `Due ${dLabel(t.due)}`; }
   if (t.due) { const n = daysTo(t.due, today); if (n < 0) return `<span class="soon">Recommended date passed (${dLabel(t.due)}) · do it when you can</span>`; if (n === 0) return `Recommended by today`; return `Recommended by ${dLabel(t.due)}`; }
@@ -364,7 +367,7 @@ function taskHtml(t, today, shut) {
   const video = /^S1-0[5-7]$/.test(t.id);
   const where = video ? (d.fc.videoLink ? `Upload to <a href="${esc(d.fc.videoLink)}" target="_blank" rel="noopener">your batch's video folder</a>` : "Your batch's video folder link will appear here (Mike adds it).") : linkify(t.where || "");
   return `<div class="task ${t.done ? "done" : ""}">
-    <button class="tick ${t.done ? "on" : ""} ${t.modules && !t.done && t.modules.some(m => m.done) ? "part" : ""}" ${can ? "" : "disabled"} data-ref="${esc(t.id)}" data-done="${t.done ? 1 : 0}" aria-label="Done"></button>
+    <button class="tick ${t.done ? "on" : ""} ${(t.modules && !t.done && t.modules.some(m => m.done)) || (t.claimed && !t.done) ? "part" : ""}" ${can && !(t.needsMentor && t.done) ? "" : "disabled"} data-ref="${esc(t.id)}" data-done="${t.done || t.claimed ? 1 : 0}" aria-label="Done"></button>
     <div class="tbody"><div class="ttext">${t.addon ? '<span class="chip add" style="margin:0 6px 0 0">Additional requirement</span>' : ""}${esc(t.text)}</div>
     <div class="meta">${whenHtml(t, today)}</div>
     ${where && !t.done ? `<div class="where">${where}</div>` : ""}
@@ -382,6 +385,8 @@ function bindTasks(root) {
     const done = b.dataset.done !== "1";
     b.classList.toggle("on", done);
     call("tick", { ref: b.dataset.ref, done }).then(r => {
+      const tk = (r.journey && r.journey.tasks || []).find(x => x.id === b.dataset.ref);
+      if (r.ok && done && tk && tk.needsMentor) { S.d = r; render(); toast(tk.video ? "Submitted for Pass / Redo" : `Sent to ${tk.mentor || "your mentor"} to confirm`); return; }
       if (r.ok) { S.d = r; render(); if (done) toast(S.tab === "journey" && S.view === "up" ? "Nice, done ✓" : "Ticked", "Undo", () => call("tick", { ref: b.dataset.ref, done: false }).then(x => { if (x.ok) { S.d = x; render(); toast("Unticked"); } })); else toast("Unticked"); }
       else { b.disabled = false; b.classList.toggle("on", !done); toast(r.error === "locked" ? `Do ${r.lockedBy} first` : "Couldn't save that tick"); }
     }).catch(() => { b.disabled = false; b.classList.toggle("on", !done); toast("Couldn't reach Xcampus"); });
@@ -398,7 +403,7 @@ function queue() {
   const j = S.d.journey, today = j.today, cards = {}, used = {};
   j.cards.forEach(c => cards[c.id] = c);
   const rank = t => t.overdue ? 0 : t.behind ? 1 : (t.due ? 2 : 3);
-  const tasks = j.tasks.filter(t => t.open && !t.done && t.tickBy === "fc" && !t.locked)
+  const tasks = j.tasks.filter(t => t.open && !t.done && !t.claimed && t.tickBy === "fc" && !t.locked)
     .sort((a, b) => rank(a) - rank(b) || (a.due || "9") .localeCompare(b.due || "9") || a.sn - b.sn);
   const q = [];
   tasks.forEach(t => { const c = t.card && cards[t.card]; if (c && !c.got && !used[c.id]) { used[c.id] = 1; q.push({ kind: "card", id: c.id, c }); } q.push({ kind: "task", id: t.id, t }); });
@@ -418,7 +423,7 @@ function upNextHtml() {
   if (x.kind === "card") body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">NEED TO KNOW</div>${cardHtml(x.c, true)}
     <div class="qr"><button class="gotbtn qrmain" data-got="${esc(x.c.id)}"><span class="ck">✓</span>Got it</button>${later}</div><div class="gotnote">Tap Got it once you've read and understood this.</div>`;
   else body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">TO DO</div><div class="tasks up">${taskHtml(x.t, j.today)}</div>
-    <div class="qr">${x.t.modules ? "" : `<button class="gotbtn qrmain" data-done-up="${esc(x.t.id)}"><span class="ck">✓</span>Done</button>`}${later}</div>`;
+    <div class="qr">${x.t.modules ? "" : `<button class="gotbtn qrmain" data-done-up="${esc(x.t.id)}"><span class="ck">✓</span>${x.t.video ? "Submitted" : "Done"}</button>`}${later}</div>`;
   const ck = x.kind === "card" ? x.id : (x.t.card || "");
   return n + body + `
     ${chatBox(x.kind + ":" + x.id + "|" + ck, true)}
@@ -751,7 +756,7 @@ function namePicker(id) {
 function evText(e, j) {
   const t = (j.tasks.find(x => x.id === String(e.ref).split("#")[0]) || {}).text, c = (j.cards.find(x => x.id === e.ref) || {}).title;
   const by = e.by && e.detail === "on behalf" ? ` (by ${e.by})` : "";
-  return ({ tick: `Ticked: ${t || e.ref}${e.ref.includes("#") ? " · module " + e.ref.split("#")[1] : ""}${by}`, untick: `Unticked: ${t || e.ref}${by}`, seen: `Shown card: ${c || e.ref}`, gotit: `Got it: ${c || e.ref}`, search: `Searched: “${e.detail}”`, asked: `Asked: “${e.detail}”${e.ref ? ` → answer ${e.ref}` : " → no answer found"}`, open: `Opened answer ${e.ref}${e.detail ? ` (searched “${e.detail}”)` : ""}`, signin: "Signed in", later: `Chose “come back later”: ${t || c || e.ref}`, added: `Added to Xcampus (${e.detail})`, rnf_set: `RNF date set: ${e.detail}`, sup: `Start-Up Package: ${e.detail}`, gmail_change: `Gmail changed: ${e.detail}. Re-grant access to the new email.`, addon: `Additional requirement ${e.detail}`, mtick: `Manager task done: ${e.ref}`, muntick: `Manager task unticked: ${e.ref}` })[e.type] || `${e.type} ${e.ref}`;
+  return ({ tick: `Ticked: ${t || e.ref}${e.ref.includes("#") ? " · module " + e.ref.split("#")[1] : ""}${by}`, untick: `Unticked: ${t || e.ref}${by}`, seen: `Shown card: ${c || e.ref}`, gotit: `Got it: ${c || e.ref}`, search: `Searched: “${e.detail}”`, asked: `Asked: “${e.detail}”${e.ref ? ` → answer ${e.ref}` : " → no answer found"}`, open: `Opened answer ${e.ref}${e.detail ? ` (searched “${e.detail}”)` : ""}`, signin: "Signed in", later: `Chose “come back later”: ${t || c || e.ref}`, added: `Added to Xcampus (${e.detail})`, rnf_set: `RNF date set: ${e.detail}`, sup: `Start-Up Package: ${e.detail}`, gmail_change: `Gmail changed: ${e.detail}. Re-grant access to the new email.`, addon: `Additional requirement ${e.detail}`, mtick: `Manager task done: ${e.ref}`, redo: `Redo requested: ${t || e.ref} (${e.by})`, confirm: `Confirmed: ${t || e.ref} (${e.by}${e.detail ? ", " + e.detail : ""})`, unconfirm: `Confirmation removed: ${t || e.ref} (${e.by})`, muntick: `Manager task unticked: ${e.ref}` })[e.type] || `${e.type} ${e.ref}`;
 }
 function batchSheet() {
   const list = S.d.batches || [];
@@ -761,6 +766,38 @@ function batchSheet() {
     s.querySelector("[data-x]").onclick = closeSheet;
     s.querySelectorAll("[data-bs]").forEach(b => b.onclick = () => { const i = Number(b.dataset.bs); call("batch", { name: list[i].name, link: s.querySelector(`[data-bl="${i}"]`).value.trim() }).then(r => { if (r.ok) { S.d.batches = r.batches; toast("Saved"); } }); });
     $("bAdd").onclick = () => { const n = $("bN").value.trim(); if (!n) return toast("Name the batch"); call("batch", { name: n, start: $("bS").value }).then(r => { if (r.ok) { S.d.batches = r.batches; batchSheet(); toast("Batch added"); } }); };
+  });
+}
+
+/* ---------- mentors: My mentees ---------- */
+function menteesView() {
+  const list = S.d.mentees || [];
+  $("main").innerHTML = list.length ? `<div class="tasks">${list.map(p => `<div class="prow" data-mid="${esc(p.id)}"><div><div class="nm">${esc(p.name)}${p.toConfirm ? `<span class="pill un">${p.toConfirm} to confirm</span>` : ""}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}</div>
+      <div class="small muted">${esc(p.track)} · you're their ${esc(p.role)} · ${esc(p.stage)}</div></div><div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}</div></div>`).join("")}</div>`
+    : `<div class="card center"><h3>No mentees yet</h3><p class="muted">FCs you mentor appear here once they're on Xcampus.</p></div>`;
+  $("main").querySelectorAll("[data-mid]").forEach(el => el.onclick = () => openMentee(el.dataset.mid));
+}
+function openMentee(id) {
+  sheet(`<div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div>`);
+  call("mentee", { id }).then(r => { if (!r.ok) return toast("Couldn't open"); menteeSheet(r); }).catch(() => toast("Couldn't reach Xcampus"));
+}
+function menteeSheet(r) {
+  const p = r.person, j = r.journey, today = j.today;
+  const want = j.tasks.filter(t => t.needsMentor && t.open);
+  const conf = t => t.done ? `<button class="btn ghost sm" data-cf="${esc(t.id)}" data-v="0">Undo</button>`
+    : t.video ? (t.claimed ? `<div class="btns" style="margin:0"><button class="btn sm" data-cf="${esc(t.id)}" data-v="1">Pass</button><button class="btn ghost sm" data-rd="${esc(t.id)}">Redo</button></div>` : `<span class="small muted">Not submitted yet</span>`)
+    : `<button class="btn sm" data-cf="${esc(t.id)}" data-v="1">Confirm</button>`;
+  let h = `<div class="hd"><h3>${esc(p.name)}</h3><button class="x" data-x>×</button></div>
+    <div class="card small">${esc(p.track)} · Mentor ${esc(p.mentor || "–")} · OL ${esc(p.ol || "–")} · Manager ${esc(p.manager || "–")}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "RNF not in yet"} · ${j.done} of ${j.total} done
+    ${p.addon ? `<div style="margin-top:8px"><span class="chip add" style="margin:0 6px 0 0">Additional requirement</span>${esc(p.addon)}</div>` : ""}</div>`;
+  h += `<h2 class="sec">For you to confirm</h2><div class="tasks">${want.length ? want.map(t => `<div class="task ${t.done ? "done" : ""}"><div class="tbody"><div class="ttext">${esc(t.text)}</div><div class="meta">${t.done ? (t.video ? "Passed " : "Confirmed ") + tLabel(t.doneAt) : t.claimed ? `<span class="soon">${esc(p.name.split(" ")[0])} ${t.video ? "submitted it" : "says it's done"} · ${tLabel(t.claimedAt)}</span>` : t.redoAt ? `Redo requested · ${tLabel(t.redoAt)}` : whenHtml(t, today)}</div></div><div>${conf(t)}</div></div>`).join("") : `<div class="task"><div class="tbody muted">Nothing to confirm yet.</div></div>`}</div>`;
+  h += `<h2 class="sec">Progress</h2><div class="tasks">${j.tasks.filter(t => t.open && !t.needsMentor).map(t => `<div class="task ${t.done ? "done" : ""}"><div class="tbody"><div class="ttext">${t.addon ? '<span class="chip add" style="margin:0 6px 0 0">Additional</span>' : ""}${esc(t.text)}</div><div class="meta">${whenHtml(t, today)}${t.modules ? ` · ${t.modules.filter(m => m.done).length}/${t.modules.length} modules` : ""}</div></div></div>`).join("")}</div>`;
+  h += `<h2 class="sec">Need to know · read</h2><div class="card small">${j.cards.map(c => `<div style="padding:3px 0">${c.got ? "✓" : "○"} ${esc(c.title)} <span class="muted">${c.got ? "Got it " + tLabel(c.got) : c.seen ? "shown, not acknowledged" : "not opened yet"}</span></div>`).join("")}</div>`;
+  h += `<h2 class="sec">Record</h2><div class="card"><ul class="tl">${r.timeline.length ? r.timeline.map(e => `<li><time>${tLabel(e.t)}</time>${esc(evText(e, j))}</li>`).join("") : "<li>Nothing yet</li>"}</ul></div>`;
+  sheet(h, s => {
+    s.querySelector("[data-x]").onclick = () => { closeSheet(); call("mentees").then(x => { if (x.ok) { S.d.mentees = x.mentees; render(); } }); };
+    s.querySelectorAll("[data-rd]").forEach(b => b.onclick = () => { b.disabled = true; call("confirm", { id: p.id, ref: b.dataset.rd, redo: true }).then(x => { if (x.ok) { menteeSheet(x); toast("Sent back for a redo"); } else { b.disabled = false; toast("Couldn't save"); } }); });
+    s.querySelectorAll("[data-cf]").forEach(b => b.onclick = () => { b.disabled = true; call("confirm", { id: p.id, ref: b.dataset.cf, done: b.dataset.v === "1" }).then(x => { if (x.ok) { menteeSheet(x); toast(b.dataset.v === "1" ? "Confirmed" : "Confirmation removed"); } else { b.disabled = false; toast("Couldn't save"); } }); });
   });
 }
 
