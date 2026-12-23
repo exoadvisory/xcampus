@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="b3de3b31f7">
+<meta name="xc-build" content="e6cc46ff6c">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -346,6 +346,7 @@ function journeyView() {
   dockState();
 }
 function whenHtml(t, today) {
+  if (t.done && t.autoDone) { const [y, m] = t.autoDone.split("-").map(Number); return `Attended · ${MON[m - 1]} ${y} CEDLI (from the attendance record)`; }
   if (t.done) return t.doneAt ? (t.needsMentor ? `Confirmed ${tLabel(t.doneAt)}` : `Done ${tLabel(t.doneAt)}`) : "Done";
   if (t.claimed) return `<span class="soon">${t.video ? "Submitted · waiting for Pass / Redo" : `Waiting for ${esc(t.mentor || "your mentor")} to confirm`}</span>`;
   if (t.redoAt) return `<span class="od">Redo requested · ${tLabel(t.redoAt)}. Record it again, then tick to resubmit.</span>`;
