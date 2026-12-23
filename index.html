@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="c6a22a1223">
+<meta name="xc-build" content="eb7a6b57be">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -269,7 +269,7 @@ function confirmInline(btn, msg) { if (btn.dataset.armed) return true; btn.datas
 // one CEDLI line: name · date, time · mode (· venue)
 function calPrompt() { const l = S.d && S.d.calLink; return `<div class="small" style="margin-top:4px">${l ? `<a href="${esc(l)}" target="_blank" rel="noopener">Check the EXO Calendar of Events</a>` : "Check the EXO Calendar of Events"} for the time.</div>`; }
 // date only, no start time: FCs check the EXO Calendar of Events for the time
-function cedliLine(c) { return [c.name && !/^EXO CEDLI$/i.test(c.name) ? `<b>${esc(c.name)}</b>` : "", esc(String(c.label || "").split(",")[0]), c.mode ? esc(c.mode) : "", c.venue ? esc(c.venue) : ""].filter(Boolean).join(" · "); }
+function cedliLine(c) { return [c.name ? `<b>${esc(c.name)}</b>` : "", esc(String(c.label || "").split(",")[0]), c.mode ? esc(c.mode) : "", c.venue ? esc(c.venue) : ""].filter(Boolean).join(" · "); }
 
 /* ---------- My journey ---------- */
 function journeyView() {
@@ -279,7 +279,7 @@ function journeyView() {
     <div class="small muted">${fc.rnf ? `RNF date: ${dLabel(fc.rnf)}` : "Your RNF date isn't in yet. Stages 2 to 4 open once it is."}</div></div>`;
   if (fc.ftp === "Pending completion") h += `<div class="card note small"><b>FTP:</b> your FTP is still pending completion. Inform your manager if you need help with it.</div>`;
   const k1 = j.cards.find(c => c.nextCedli);
-  if (k1 && fc.rnf) h += `<div class="card note cedli small"><b>Next CEDLI:</b> ${cedliLine(k1.nextCedli)}. CEDLI is compulsory every month.${calPrompt()}</div>`;
+  if (k1 && fc.rnf) h += `<div class="card note cedli small"><b>Next monthly meeting:</b> ${cedliLine(k1.nextCedli)}. Attendance is compulsory every month.${calPrompt()}</div>`;
   h += `<div class="seg"><button data-v="up" class="${S.view === "up" ? "on" : ""}">Up next</button><button data-v="next" class="${S.view === "next" ? "on" : ""}">All tasks</button><button data-v="stage" class="${S.view === "stage" ? "on" : ""}">By stage</button></div>`;
   const open = j.tasks.filter(t => t.open);
   if (S.view === "up") { $("main").innerHTML = h + upNextHtml(); bindUp(); $("main").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { S.view = b.dataset.v; journeyView(); }); return; }
@@ -399,7 +399,7 @@ function cardHtml(c) {
     ${c.got ? "" : '<span class="newtag">NEW</span>'}
     <h3>${esc(c.title)}${ed ? ` <button class="edit" data-ed="card_title" data-row="${c.titleRow}" data-old="${esc(c.title)}">✎</button>` : ""}</h3>
     <ul>${c.points.map(p => `<li>${lines(p.text)}${ed ? ` <button class="edit" data-ed="card_point" data-row="${p.row}" data-old="${esc(p.text)}">✎</button>` : ""}${p.mgr ? `<div class="small" style="margin-top:3px"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Managers</span>${lines(p.mgr)}${ed ? ` <button class="edit" data-ed="card_mgr" data-row="${p.row}" data-old="${esc(p.mgr)}">✎</button>` : ""}</div>` : ""}</li>`).join("")}</ul>
-    ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px"><b>Next CEDLI:</b> ${cedliLine(c.nextCedli)}${calPrompt()}</div>` : ""}
+    ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px"><b>Next monthly meeting:</b> ${cedliLine(c.nextCedli)}${calPrompt()}</div>` : ""}
     ${c.readMore ? `<div class="src">Read more: ${c.readLink ? `<a href="${esc(c.readLink)}" target="_blank" rel="noopener">${esc(c.readMore)}</a>` : linkify(c.readMore)}</div>` : ""}
     ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : `<button class="gotbtn" data-got="${esc(c.id)}"><span class="ck">✓</span>Got it</button><div class="gotnote">Tap once you've read and understood this.</div>`) : ""}
   </div>`;
