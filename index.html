@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="a1488645b5">
+<meta name="xc-build" content="a0917d898c">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -522,7 +522,7 @@ function chatSuggest(where) {
 }
 function drawChat(where) {
   const box = document.querySelector(`[data-chat="${where}"]`); if (!box) return;
-  const th = threadOf(where), sug = th.some(m => m.who === "me") ? [] : chatSuggest(where);
+  const th = threadOf(where), gi = th.findIndex(m => m.greet), sug = th.slice(gi + 1).some(m => m.who === "me") ? [] : chatSuggest(where);
   box.querySelector(".thread").innerHTML = th.map((m, i) => bubbleHtml(m, i, where)).join("") + (sug.length ? `<div class="sugg">${where === "main" ? "Try asking:" : "Others asked:"} ${sug.map(l => `<button class="chipb" data-sq="${esc(l.q)}" data-w="${where}">${esc(l.q)}</button>`).join("")}</div>` : "");
   bindChat(box, where);
   if (threadOf(where).some(m => m.who === "me")) { const last = box.querySelector(".thread .msg:last-child"); if (last) { const prev = last.previousElementSibling; (prev && prev.classList.contains("me") ? prev : last).scrollIntoView({ block: "start", behavior: "smooth" }); } }
@@ -551,7 +551,7 @@ function bindChat(box, where) {
 // carry the Up next exchange over to Ask Xcampus and open it there
 function continueInAsk(where) {
   const mini = threadOf(where); if (!mini.length) return;
-  if (!CHAT.main.length) CHAT.main.push(greetMsg());
+  if (!CHAT.main.length) { CHAT.main.push(...historyMsgs()); CHAT.main.push(greetMsg()); }
   if (CHAT.main.some(m => m.who === "me")) CHAT.main.push({ who: "bot", html: `<span class="small muted">From Up next:</span>`, fb: true, sep: true });
   mini.forEach(m => CHAT.main.push(Object.assign({}, m)));
   CHAT.mini[where] = [];
@@ -561,9 +561,25 @@ function chatBox(where, compact) {
   return `<div class="chat ${compact ? "mini" : ""}" data-chat="${esc(where)}"><div class="thread"></div>
     <form class="ask dock"><input placeholder="${compact ? "Got a question? Type it here" : "Type your question…"}" autocomplete="off" maxlength="300"><button class="btn" aria-label="Send">Ask</button></form></div>`;
 }
-function greetMsg() { const me = S.d.me, nm = (S.d.fc && S.d.fc.name ? S.d.fc.name.split(" ")[0] : (me.alias || "")).trim(); return { who: "bot", html: `Hi${nm ? " " + esc(nm) : ""}! Ask me anything about EXO, finexis or your onboarding.`, fb: true }; }
+function greetMsg() { const me = S.d.me, nm = (S.d.fc && S.d.fc.name ? S.d.fc.name.split(" ")[0] : (me.alias || "")).trim(); return { who: "bot", greet: true, html: `Hi${nm ? " " + esc(nm) : ""}! Ask me anything about EXO, finexis or your onboarding.`, fb: true }; }
+// rebuild the conversation from the person's saved questions (last N days), answers in today's wording
+function historyMsgs() {
+  const out = [], lib = S.d.library || [], h = S.d.history || [];
+  if (!h.length) return out;
+  out.push({ who: "bot", html: `<span class="small muted">Your questions from the last ${esc(String(S.d.historyDays || 30))} days</span>`, fb: true, sep: true });
+  let lastDay = "";
+  h.forEach(x => {
+    const day = new Date(x.t).toDateString();
+    if (day !== lastDay) { lastDay = day; out.push({ who: "bot", html: `<span class="small muted">${esc(tLabel(x.t).split(",")[0])}</span>`, fb: true, sep: true }); }
+    out.push({ who: "me", text: x.q });
+    const l = x.matched && lib.find(z => z.id === x.matched);
+    if (l && x.helpful !== "No") out.push({ who: "bot", kind: "answer", l, alts: [], q: x.q, fb: true });
+    else out.push({ who: "bot", html: x.status === "Open" ? "This one went to Yen Ling. Ask again later to see if there's an answer." : "This now has an answer. Ask it again to see it.", fb: true });
+  });
+  return out;
+}
 function askView() {
-  if (!CHAT.main.length) CHAT.main.push(greetMsg());
+  if (!CHAT.main.length) { CHAT.main.push(...historyMsgs()); CHAT.main.push(greetMsg()); }
   $("main").innerHTML = chatBox("main", false);
   drawChat("main");
 }
