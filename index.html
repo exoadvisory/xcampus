@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="d76fddcfa8">
+<meta name="xc-build" content="6f2bf12f77">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -176,7 +176,9 @@ const XC = { exec: "https://script.google.com/macros/s/AKfycbwRuDNpPkGJUCShKvv8d
 const S = { pass: null, d: null, tab: "", test: false, view: "up", q: "", gis: null, editing: null, people: null };
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:)])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+// [words](https://link) in the Sheet shows "words" as the link; a bare https:// address is linked as it is
+const linkify = s => esc(s).replace(/\[([^\]<]+)\]\((https?:\/\/[^\s)<]+)\)|(https?:\/\/[^\s<]+[^\s<.,;:)])/g,
+  (m, t, u, bare) => `<a href="${u || bare}" target="_blank" rel="noopener">${t || bare}</a>`);
 function toast(m, act, fn, ms) {
   document.querySelectorAll(".toast").forEach(x => x.remove());
   const t = document.createElement("div"); t.className = "toast"; t.textContent = m;
