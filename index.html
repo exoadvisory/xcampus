@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="e6cc46ff6c">
+<meta name="xc-build" content="a537518312">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -679,7 +679,7 @@ function peopleView() {
 }
 function drawPeople() {
   const act = S.people.filter(p => p.active !== "No" && !p.test), off = S.people.filter(p => p.active === "No" && !p.test), tst = S.people.filter(p => p.test);
-  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.behind ? `<span class="pill un">${p.behind} past recommended</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
+  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test || p.isTest ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.behind ? `<span class="pill un">${p.behind} past recommended</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
     <div class="small muted">${esc(p.track)}${p.batch ? " · " + esc(p.batch) : ""} · ${esc(p.stage)}</div></div>
     <div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}${p.test ? "" : `<br>SUP: ${esc(p.sup)}`}</div></div>`;
   $("plist").innerHTML = (act.length ? `<div class="tasks">${act.map(row).join("")}</div>` : `<div class="card center"><h3>No inductees yet</h3><p class="muted">Tap “Add inductee” to start.</p></div>`) + (off.length ? `<h2 class="sec">Inactive</h2><div class="tasks">${off.map(row).join("")}</div>` : "")
@@ -773,7 +773,7 @@ function batchSheet() {
 /* ---------- mentors: My mentees ---------- */
 function menteesView() {
   const list = S.d.mentees || [];
-  $("main").innerHTML = list.length ? `<div class="tasks">${list.map(p => `<div class="prow" data-mid="${esc(p.id)}"><div><div class="nm">${esc(p.name)}${p.toConfirm ? `<span class="pill un">${p.toConfirm} to confirm</span>` : ""}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}</div>
+  $("main").innerHTML = list.length ? `<div class="tasks">${list.map(p => `<div class="prow" data-mid="${esc(p.id)}"><div><div class="nm">${p.isTest ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.toConfirm ? `<span class="pill un">${p.toConfirm} to confirm</span>` : ""}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}</div>
       <div class="small muted">${esc(p.track)} · you're their ${esc(p.role)} · ${esc(p.stage)}</div></div><div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}</div></div>`).join("")}</div>`
     : `<div class="card center"><h3>No mentees yet</h3><p class="muted">FCs you mentor appear here once they're on Xcampus.</p></div>`;
   $("main").querySelectorAll("[data-mid]").forEach(el => el.onclick = () => openMentee(el.dataset.mid));
