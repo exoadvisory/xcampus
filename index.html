@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="abbc928822">
+<meta name="xc-build" content="edec145d0b">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -179,6 +179,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 // [words](https://link) in the Sheet shows "words" as the link; a bare https:// address is linked as it is
 // Sources: parts saying "…confirmed by <person>" stay in the Sheet as a record but aren't shown
 const srcShow = s => String(s || "").split(/\s*;\s*/).filter(p => p && !/confirmed by /i.test(p)).join("; ");
+// …the core team (not in Test as FC) still sees them, on a line marked "Core team only"
+const srcCore = s => (S.d && S.d.me && S.d.me.core && !S.test) ? String(s || "").split(/\s*;\s*/).filter(p => /confirmed by /i.test(p)).join("; ") : "";
 const linkify = s => esc(s).replace(/\[([^\]<]+)\]\((https?:\/\/[^\s)<]+)\)|(https?:\/\/[^\s<]+[^\s<.,;:)])/g,
   (m, t, u, bare) => `<a href="${u || bare}" target="_blank" rel="noopener">${t || bare}</a>`);
 function toast(m, act, fn, ms) {
@@ -523,6 +525,7 @@ function bubbleHtml(m, i, where) {
     const l = m.l, ed = canEdit();
     return `<div class="msg bot"><div class="bub"><div class="aq">${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</div><div class="ans2">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}</div>
       ${srcShow(l.source) ? `<div class="src">Source: ${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(srcShow(l.source).replace(/:\s*https?:\/\/\S+/, ""))}</a>` : linkify(srcShow(l.source))}</div>` : ""}
+      ${srcCore(l.source) ? `<div class="src"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Core team only</span>${esc(srcCore(l.source))}</div>` : ""}
       ${m.fb ? "" : `<div class="fb">Did this answer it? <button class="chipb" data-fb="1" data-i="${i}" data-w="${where}">Yes</button><button class="chipb" data-fb="0" data-i="${i}" data-w="${where}">No</button></div>`}
       ${m.alts && m.alts.length && !m.fb ? `<div class="alts">Or did you mean: ${m.alts.map(x => `<button class="chipb" data-alt="${esc(x.id)}" data-i="${i}" data-w="${where}">${esc(x.q)}</button>`).join("")}</div>` : ""}
       ${where !== "main" ? `<div class="cont"><a href="#" data-cont="${esc(where)}">Continue in Ask Xcampus ›</a></div>` : ""}</div></div>`;
