@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="eb7a6b57be">
+<meta name="xc-build" content="223008fac5">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -123,6 +123,24 @@ h2.sec.warn{color:var(--warn)}
 .gotnote{font-size:12px;color:var(--sub);text-align:center;margin-top:6px}
 .got{margin-top:12px;padding:10px 12px;border-radius:10px;background:#e8f4ee;color:var(--ok);font-weight:700;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90%}
+.chat{display:flex;flex-direction:column;gap:8px}
+.chat .thread{display:flex;flex-direction:column;gap:8px}
+.msg{display:flex}.msg.me{justify-content:flex-end}
+.bub{max-width:88%;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid var(--line);font-size:14px}
+.msg.me .bub{background:var(--navy);color:#fff;border-color:var(--navy);border-bottom-right-radius:4px}
+.msg.bot .bub{border-bottom-left-radius:4px}
+.aq{font-weight:700;margin-bottom:4px}
+.ans2{white-space:pre-line}
+.fb,.alts,.sugg{margin-top:8px;font-size:13px;color:var(--sub)}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chipb{border:1px solid var(--line);background:#fff;border-radius:14px;padding:4px 10px;margin:4px 6px 0 0;cursor:pointer;font-size:13px;color:var(--ink);text-align:left}
+.chipb:hover{border-color:var(--rose)}
+form.ask{display:flex;gap:8px;position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--bg);padding-top:6px}
+form.ask input{flex:1;border:1px solid var(--line);border-radius:22px;padding:11px 16px;font-size:16px;background:#fff}
+form.ask .btn{border-radius:22px}
+.chat.mini{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.chat.mini form.ask{position:static}
+.qa .mgr,.bub .mgr{font-size:11px;font-weight:700;color:#5b2d96;background:#efe7fa;border-radius:8px;padding:1px 7px;margin-left:6px}
 textarea.ed{width:100%;min-height:80px;border:1px solid var(--rose);border-radius:9px;padding:8px;font-size:14px}
 .ldots i{animation:b 1.2s infinite;font-style:normal}.ldots i:nth-child(2){animation-delay:.2s}.ldots i:nth-child(3){animation-delay:.4s}
 @keyframes b{0%,60%,100%{opacity:.2}30%{opacity:1}}
@@ -233,7 +251,7 @@ function tabsFor() {
   const d = S.d, me = d.me;
   if (d.fc) return [["journey", "My journey"], ["know", "Need to know", d.journey.unread], ["ask", "Ask"]];
   const t = [["people", "People"], ["ask", "Ask"]];
-  if (me.admin) t.push(["edits", "Edits", d.pendingEdits]);
+  if (me.admin) t.push(["edits", "Edits", (d.pendingEdits || 0) + (d.openQuestions || 0)]);
   return t;
 }
 function render() {
@@ -374,7 +392,9 @@ function upNextHtml() {
   let body;
   if (x.kind === "card") body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">NEED TO KNOW</div>${cardHtml(x.c)}`;
   else body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">TO DO</div><div class="tasks up">${taskHtml(x.t, j.today)}</div>${x.t.modules ? "" : `<button class="gotbtn" data-done-up="${esc(x.t.id)}"><span class="ck">✓</span>Done</button>`}`;
+  const ck = x.kind === "card" ? x.id : (x.t.card || "");
   return n + body + `<button class="btn ghost" data-later="${esc(x.kind + ":" + x.id)}" style="width:100%;justify-content:center;margin-top:10px;padding:12px">I'll come back later</button>
+    ${chatBox(x.kind + ":" + x.id + "|" + ck, true)}
     <p class="small muted" style="text-align:center;margin-top:14px"><a href="#" data-v="next">See everything</a></p>`;
 }
 function bindUp() {
@@ -388,6 +408,7 @@ function bindUp() {
     journeyView(); toast("Okay, it's saved for later");
   });
   m.querySelectorAll("a[data-v]").forEach(a => a.onclick = e => { e.preventDefault(); S.view = "next"; journeyView(); });
+  const mc = m.querySelector(".chat.mini"); if (mc) drawChat(mc.dataset.chat);
   const c = m.querySelector(".kcard"); if (c && S.d.fc) { const id = c.id.slice(2), k = S.d.journey.cards.find(x => x.id === id); if (k && !k.seen) { call("seen", { cards: [id] }).catch(() => {}); k.seen = Date.now(); } }
 }
 
@@ -432,26 +453,87 @@ function openCard(id) {
   if (!c.seen && S.d.fc) { call("seen", { cards: [id] }).catch(() => {}); c.seen = Date.now(); }
 }
 
-/* ---------- Ask ---------- */
-let askTimer = null;
-function askView() {
-  $("main").innerHTML = `<input class="search" id="q" placeholder="Ask a question, e.g. overseas during CEDLI" value="${esc(S.q)}" autocomplete="off"><div id="res" style="margin-top:12px"></div>`;
-  const q = $("q"); q.oninput = () => { S.q = q.value; askResults(); clearTimeout(askTimer); if (q.value.trim().length >= 3) askTimer = setTimeout(() => call("ask", { q: q.value.trim() }).catch(() => {}), 1500); };
-  askResults();
+/* ---------- Ask: a chat, for everyone (the future bot keeps this same screen) ---------- */
+const STOP = new Set("a an the i me my we our you your is are am be been do does did to of for in on at by with and or if it its this that what how when where who why can could should would will shall may might any there their them they have has had about from as so not no yes get got go going want need".split(" "));
+function toks(s) { return String(s || "").toLowerCase().replace(/[’']/g, "").split(/[^a-z0-9$&]+/).filter(w => w.length > 1 && !STOP.has(w)); }
+function wmatch(w, t) { if (w === t) return true; const n = Math.max(4, Math.min(w.length, t.length) - 2); return w.length >= 4 && t.length >= 4 && w.slice(0, n) === t.slice(0, n); }
+// best answers for a question: question + "also asked as" count 3, the answer text counts 1
+function matchLib(q) {
+  const ws = toks(q); if (!ws.length) return [];
+  return (S.d.library || []).map(l => {
+    const tq = toks([l.q].concat(l.also || []).join(" ")), ta = toks(l.a);
+    let s = 0, hit = 0;
+    ws.forEach(w => { if (tq.some(t => wmatch(w, t))) { s += 3; hit++; } else if (ta.some(t => wmatch(w, t))) { s += 1; hit++; } });
+    return { l, s, hit };
+  }).filter(x => x.hit >= Math.max(1, Math.ceil(ws.length * .5)) && x.s >= 3).sort((a, b) => b.s - a.s).slice(0, 3);
 }
-function askResults() {
-  const words = S.q.toLowerCase().split(/[^a-z0-9$&]+/).filter(w => w.length > 1);
-  const lib = S.d.library || [];
-  let list = lib;
-  if (words.length) {
-    list = lib.map(l => { const hay = (l.q + " " + l.a).toLowerCase(), hq = l.q.toLowerCase(); let s = 0; words.forEach(w => { if (hq.includes(w)) s += 3; else if (hay.includes(w)) s += 1; }); return [s, l]; })
-      .filter(x => x[0] >= Math.max(1, Math.ceil(words.length * .6))).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+const CHAT = { main: [], mini: {} };
+function bubbleHtml(m, i, where) {
+  if (m.who === "me") return `<div class="msg me"><div class="bub">${esc(m.text)}</div></div>`;
+  if (m.kind === "answer") {
+    const l = m.l, ed = canEdit();
+    return `<div class="msg bot"><div class="bub"><div class="aq">${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</div><div class="ans2">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}</div>
+      ${l.source ? `<div class="src">Source: ${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.source.replace(/:\s*https?:\/\/\S+/, ""))}</a>` : linkify(l.source)}</div>` : ""}
+      ${m.fb ? "" : `<div class="fb">Did this answer it? <button class="chipb" data-fb="1" data-i="${i}" data-w="${where}">Yes</button><button class="chipb" data-fb="0" data-i="${i}" data-w="${where}">No</button></div>`}
+      ${m.alts && m.alts.length && !m.fb ? `<div class="alts">Or did you mean: ${m.alts.map(x => `<button class="chipb" data-alt="${esc(x.id)}" data-q="${esc(m.q)}" data-w="${where}">${esc(x.q)}</button>`).join("")}</div>` : ""}</div></div>`;
   }
-  const ed = canEdit();
-  const head = words.length ? `<p class="small muted" style="margin:0 4px 8px">${list.length ? `${list.length} answer${list.length > 1 ? "s" : ""}` : "No answer yet. Ask your manager, and we'll add it here."}</p>` : `<p class="small muted" style="margin:0 4px 8px">Type a few words, or browse all ${lib.length} answers below.</p>`;
-  $("res").innerHTML = head + list.slice(0, words.length ? 30 : 200).map(l => `<details class="qa" data-q="${esc(l.id)}"><summary><span>${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</span></summary><div class="ans">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}${l.source ? `<div class="src">Source: ${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.source.replace(/:\s*https?:\/\/\S+/, ""))}</a>` : linkify(l.source)}</div>` : ""}</div></details>`).join("");
-  $("res").querySelectorAll("details").forEach(dt => dt.addEventListener("toggle", () => { if (dt.open) call("ask", { open: dt.dataset.q, q: S.q.trim() }).catch(() => {}); }));
-  bindEdits($("res"));
+  return `<div class="msg bot"><div class="bub">${m.html}</div></div>`;
+}
+const NOHELP = `Sorry I couldn't help with that. <b>Inform Yen Ling for tech support.</b> I've passed your question to her, and the answer will be added here.`;
+function threadOf(where) { return where === "main" ? CHAT.main : (CHAT.mini[where] = CHAT.mini[where] || []); }
+function sendQ(q, where) {
+  q = String(q || "").trim(); if (q.length < 2) return;
+  const th = threadOf(where), res = matchLib(q);
+  th.push({ who: "me", text: q });
+  if (res.length) { const m = { who: "bot", kind: "answer", l: res[0].l, alts: res.slice(1).map(x => x.l), q }; th.push(m); call("question", { q, matched: res[0].l.id }).then(r => { if (r.ok) m.qid = r.qid; }).catch(() => {}); }
+  else { th.push({ who: "bot", html: NOHELP, fb: true }); call("question", { q, matched: "" }).catch(() => {}); }
+  drawChat(where);
+}
+function chatSuggest(where) {
+  const lib = S.d.library || [];
+  let card = "";
+  if (where !== "main") card = where.split("|")[1] || "";
+  let pick = card ? lib.filter(l => l.card === card) : [];
+  if (!pick.length && where === "main" && S.d.journey) { const q = queue(); const x = q[0]; const c = x && (x.kind === "card" ? x.id : x.t.card); if (c) pick = lib.filter(l => l.card === c); }
+  if (!pick.length && where === "main") pick = ["L-02", "L-62", "L-55"].map(id => lib.find(l => l.id === id)).filter(Boolean);
+  return pick.slice(0, 3);
+}
+function drawChat(where) {
+  const box = document.querySelector(`[data-chat="${where}"]`); if (!box) return;
+  const th = threadOf(where), sug = th.some(m => m.who === "me") ? [] : chatSuggest(where);
+  box.querySelector(".thread").innerHTML = th.map((m, i) => bubbleHtml(m, i, where)).join("") + (sug.length ? `<div class="sugg">${where === "main" ? "Try asking:" : "Others asked:"} ${sug.map(l => `<button class="chipb" data-sq="${esc(l.q)}" data-w="${where}">${esc(l.q)}</button>`).join("")}</div>` : "");
+  bindChat(box, where);
+  if (where === "main") { const tEl = box.querySelector(".thread"); tEl.scrollTop = tEl.scrollHeight; window.scrollTo(0, document.body.scrollHeight); }
+}
+function bindChat(box, where) {
+  box.querySelectorAll("[data-sq]").forEach(b => b.onclick = () => sendQ(b.dataset.sq, where));
+  box.querySelectorAll("[data-alt]").forEach(b => b.onclick = () => {
+    const l = (S.d.library || []).find(x => x.id === b.dataset.alt); if (!l) return;
+    const th = threadOf(where), m = { who: "bot", kind: "answer", l, alts: [], q: b.dataset.q }; th.push(m);
+    call("question", { q: b.dataset.q, matched: l.id }).then(r => { if (r.ok) m.qid = r.qid; }).catch(() => {});
+    drawChat(where);
+  });
+  box.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => {
+    const th = threadOf(where), m = th[Number(b.dataset.i)], yes = b.dataset.fb === "1"; if (!m || m.fb) return;
+    m.fb = true; th.forEach(x => { if (x.kind === "answer" && x.q === m.q) x.fb = true; });
+    th.push({ who: "bot", html: yes ? "Great, glad that helped!" : NOHELP, fb: true });
+    const send = () => call("qfeedback", { qid: m.qid, helpful: yes }).catch(() => {});
+    if (m.qid) send(); else setTimeout(send, 2500);
+    drawChat(where);
+  });
+  const f = box.querySelector("form");
+  if (f) f.onsubmit = e => { e.preventDefault(); const i = f.querySelector("input"); const v = i.value; i.value = ""; sendQ(v, where); i.focus(); };
+  bindEdits(box);
+}
+function chatBox(where, compact) {
+  return `<div class="chat ${compact ? "mini" : ""}" data-chat="${esc(where)}"><div class="thread"></div>
+    <form class="ask"><input placeholder="${compact ? "Got a question? Type it here" : "Type your question…"}" autocomplete="off" maxlength="300"><button class="btn" aria-label="Send">Ask</button></form></div>`;
+}
+function askView() {
+  const me = S.d.me, nm = (S.d.fc && S.d.fc.name ? S.d.fc.name.split(" ")[0] : (me.alias || "")).trim();
+  if (!CHAT.main.length) CHAT.main.push({ who: "bot", html: `Hi${nm ? " " + esc(nm) : ""}! Ask me anything about EXO, finexis or your onboarding.`, fb: true });
+  $("main").innerHTML = chatBox("main", false);
+  drawChat("main");
 }
 
 /* ---------- ✎ edits ---------- */
@@ -477,19 +559,53 @@ function bindEdits(root) {
   });
 }
 function editsView() {
-  $("main").innerHTML = `<div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div>`;
+  $("main").innerHTML = `<h2 class="sec">Unanswered questions</h2><div id="uq"><div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div></div><h2 class="sec">Suggested edits</h2><div id="se"></div>`;
+  call("questions").then(r => { if (r.ok) drawQuestions(r.questions); });
   call("edits").then(r => { if (!r.ok) return; drawEdits(r.edits); });
+}
+function drawQuestions(list) {
+  S.d.openQuestions = list.length;
+  const el = $("uq"); if (!el) return;
+  el.innerHTML = list.length ? list.map(q => `<div class="card"><div class="small muted">${q.test ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">TEST</span>' : ""}${esc(q.name || q.who)} · ${tLabel(q.t)}${q.matched ? ` · Xcampus suggested ${esc(q.matched)}, marked not helpful` : " · no answer found"}</div>
+    <div style="margin:6px 0;font-weight:600">“${esc(q.q)}”</div>
+    <div class="btns"><button class="btn sm" data-lk="${esc(q.id)}">Link to an answer</button><button class="btn ghost sm" data-nw="${esc(q.id)}">Write new answer</button><button class="btn ghost sm" data-dm="${esc(q.id)}">Dismiss</button></div></div>`).join("")
+    : `<div class="card center"><p class="muted" style="margin:0">No unanswered questions. 🎉</p></div>`;
+  const find = id => list.find(x => x.id === id);
+  const done = r => { if (r.ok) { drawQuestions(r.questions); closeSheet(); toast("Saved"); } else toast("Couldn't save"); };
+  el.querySelectorAll("[data-dm]").forEach(b => b.onclick = () => call("resolve", { qid: b.dataset.dm, mode: "dismiss" }).then(done));
+  el.querySelectorAll("[data-lk]").forEach(b => b.onclick = () => {
+    const q = find(b.dataset.lk);
+    sheet(`<div class="hd"><h3>Link to an answer</h3><button class="x" data-x>×</button></div><p class="small muted">“${esc(q.q)}” will be added to that answer's “Also asked as”, so next time it's found straight away.</p>
+      <input class="search" id="lkS" placeholder="Search answers" value="${esc(q.q)}"><div id="lkR" style="margin-top:10px"></div>`, s => {
+      s.querySelector("[data-x]").onclick = closeSheet;
+      const draw = () => { const v = $("lkS").value, res = matchLib(v).map(x => x.l), all = res.length ? res : (S.d.library || []).filter(l => (l.q + " " + l.a).toLowerCase().includes(v.toLowerCase())).slice(0, 8);
+        $("lkR").innerHTML = all.map(l => `<div class="card" style="padding:10px 12px"><b>${esc(l.id)}</b> ${esc(l.q)}<div class="small muted" style="margin-top:4px">${esc(l.a.slice(0, 140))}${l.a.length > 140 ? "…" : ""}</div><div class="btns"><button class="btn sm" data-pick="${esc(l.id)}">Link to ${esc(l.id)}</button></div></div>`).join("") || `<p class="small muted">No match. Try other words, or write a new answer.</p>`;
+        $("lkR").querySelectorAll("[data-pick]").forEach(x => x.onclick = () => call("resolve", { qid: q.id, mode: "link", lib: x.dataset.pick }).then(done)); };
+      $("lkS").oninput = draw; draw();
+    });
+  });
+  el.querySelectorAll("[data-nw]").forEach(b => b.onclick = () => {
+    const q = find(b.dataset.nw);
+    sheet(`<div class="hd"><h3>Write new answer</h3><button class="x" data-x>×</button></div><div class="card"><div class="f">
+      <label class="w">Question<input id="nwQ" value="${esc(q.q)}"></label><label class="w">Answer<textarea id="nwA" style="min-height:110px"></textarea></label>
+      <label>For<select id="nwF"><option>All</option><option>New</option><option>In-industry</option></select></label><label>Linked card (optional)<input id="nwC" placeholder="e.g. K-01"></label>
+      <label class="w">Source (optional)<input id="nwS"></label></div><div class="btns"><button class="btn" id="nwGo">Add to the Library</button></div></div>`, s => {
+      s.querySelector("[data-x]").onclick = closeSheet;
+      $("nwGo").onclick = () => { if (!$("nwA").value.trim()) return toast("Write the answer"); call("resolve", { qid: q.id, mode: "new", q: $("nwQ").value, a: $("nwA").value, for: $("nwF").value, card: $("nwC").value.trim(), source: $("nwS").value }).then(done); };
+    });
+  });
 }
 function drawEdits(list) {
   S.d.pendingEdits = list.length;
-  $("main").innerHTML = list.length ? list.map(e => `<div class="card"><div class="small muted">${esc(e.ref)} · ${esc(e.where)} · from ${esc(e.by)}</div>
+  const se = $("se") || $("main");
+  se.innerHTML = list.length ? list.map(e => `<div class="card"><div class="small muted">${esc(e.ref)} · ${esc(e.where)} · from ${esc(e.by)}</div>
     <div class="small" style="margin-top:6px"><b>Now</b><div style="white-space:pre-line">${esc(e.old)}</div></div>
     <div class="small" style="margin-top:6px"><b>Suggested</b><div style="white-space:pre-line">${esc(e.text)}</div></div>
     <div class="btns"><button class="btn sm" data-ap="${esc(e.id)}">Approve</button><button class="btn ghost sm" data-rj="${esc(e.id)}">Reject</button></div></div>`).join("")
-    : `<div class="card center"><h3>No edits waiting</h3><p class="muted">Managers' suggested edits appear here for you to approve.</p></div>`;
-  const go = (id, approve) => call("decide", { id, approve }).then(r => { if (r.ok) { drawEdits(r.edits); toast(approve ? "Approved and live" : "Rejected"); render(); } else toast(r.error === "changed" ? "The Sheet changed since. Edit it directly." : "Couldn't save"); });
-  $("main").querySelectorAll("[data-ap]").forEach(b => b.onclick = () => go(b.dataset.ap, true));
-  $("main").querySelectorAll("[data-rj]").forEach(b => b.onclick = () => go(b.dataset.rj, false));
+    : `<div class="card center"><p class="muted" style="margin:0">No edits waiting. Managers' suggested edits appear here for you to approve.</p></div>`;
+  const go = (id, approve) => call("decide", { id, approve }).then(r => { if (r.ok) { drawEdits(r.edits); toast(approve ? "Approved and live" : "Rejected"); } else toast(r.error === "changed" ? "The Sheet changed since. Edit it directly." : "Couldn't save"); });
+  se.querySelectorAll("[data-ap]").forEach(b => b.onclick = () => go(b.dataset.ap, true));
+  se.querySelectorAll("[data-rj]").forEach(b => b.onclick = () => go(b.dataset.rj, false));
 }
 
 /* ---------- People (core team) ---------- */
@@ -560,7 +676,7 @@ function personSheet(r) {
 function evText(e, j) {
   const t = (j.tasks.find(x => x.id === String(e.ref).split("#")[0]) || {}).text, c = (j.cards.find(x => x.id === e.ref) || {}).title;
   const by = e.by && e.detail === "on behalf" ? ` (by ${e.by})` : "";
-  return ({ tick: `Ticked: ${t || e.ref}${e.ref.includes("#") ? " · module " + e.ref.split("#")[1] : ""}${by}`, untick: `Unticked: ${t || e.ref}${by}`, seen: `Shown card: ${c || e.ref}`, gotit: `Got it: ${c || e.ref}`, search: `Searched: “${e.detail}”`, open: `Opened answer ${e.ref}${e.detail ? ` (searched “${e.detail}”)` : ""}`, signin: "Signed in", later: `Chose “come back later”: ${t || c || e.ref}`, added: `Added to Xcampus (${e.detail})`, rnf_set: `RNF date set: ${e.detail}`, sup: `Start-Up Package: ${e.detail}`, gmail_change: `Gmail changed: ${e.detail}. Re-grant access to the new email.`, addon: `Additional requirement ${e.detail}`, mtick: `Manager task done: ${e.ref}`, muntick: `Manager task unticked: ${e.ref}` })[e.type] || `${e.type} ${e.ref}`;
+  return ({ tick: `Ticked: ${t || e.ref}${e.ref.includes("#") ? " · module " + e.ref.split("#")[1] : ""}${by}`, untick: `Unticked: ${t || e.ref}${by}`, seen: `Shown card: ${c || e.ref}`, gotit: `Got it: ${c || e.ref}`, search: `Searched: “${e.detail}”`, asked: `Asked: “${e.detail}”${e.ref ? ` → answer ${e.ref}` : " → no answer found"}`, open: `Opened answer ${e.ref}${e.detail ? ` (searched “${e.detail}”)` : ""}`, signin: "Signed in", later: `Chose “come back later”: ${t || c || e.ref}`, added: `Added to Xcampus (${e.detail})`, rnf_set: `RNF date set: ${e.detail}`, sup: `Start-Up Package: ${e.detail}`, gmail_change: `Gmail changed: ${e.detail}. Re-grant access to the new email.`, addon: `Additional requirement ${e.detail}`, mtick: `Manager task done: ${e.ref}`, muntick: `Manager task unticked: ${e.ref}` })[e.type] || `${e.type} ${e.ref}`;
 }
 function batchSheet() {
   const list = S.d.batches || [];
