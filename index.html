@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="223008fac5">
+<meta name="xc-build" content="ef9328bde2">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -111,7 +111,7 @@ h2.sec.warn{color:var(--warn)}
 .f label{display:flex;flex-direction:column;font-size:12px;color:var(--sub);font-weight:600;gap:4px}
 .f label.w{grid-column:1/-1}
 .f input,.f select,.f textarea{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;font-size:15px;color:var(--ink);font-weight:400}
-.f textarea{min-height:64px;resize:vertical}
+.f textarea{min-height:64px;resize:none}
 .tl{font-size:13px;margin:0;padding:0;list-style:none}
 .tl li{padding:5px 0;border-bottom:1px dashed var(--line)}
 .tl time{color:var(--sub);margin-right:6px}
@@ -123,6 +123,8 @@ h2.sec.warn{color:var(--warn)}
 .gotnote{font-size:12px;color:var(--sub);text-align:center;margin-top:6px}
 .got{margin-top:12px;padding:10px 12px;border-radius:10px;background:#e8f4ee;color:var(--ok);font-weight:700;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90%}
+.mtg div+div{margin-top:2px}
+.tasks.up > .task > .tick{display:none}
 .chat{display:flex;flex-direction:column;gap:8px}
 .chat .thread{display:flex;flex-direction:column;gap:8px}
 .msg{display:flex}.msg.me{justify-content:flex-end}
@@ -141,6 +143,13 @@ form.ask .btn{border-radius:22px}
 .chat.mini{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
 .chat.mini form.ask{position:static}
 .qa .mgr,.bub .mgr{font-size:11px;font-weight:700;color:#5b2d96;background:#efe7fa;border-radius:8px;padding:1px 7px;margin-left:6px}
+.pick{position:relative}
+.picklist{position:absolute;left:0;right:0;top:100%;z-index:5;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.08);overflow:hidden}
+.picklist:empty{display:none}
+.picklist button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:8px 10px;font-size:14px;cursor:pointer;color:var(--ink)}
+.picklist button span{color:var(--sub);font-size:12px;font-weight:400}
+.picklist button:hover{background:#f3f4f8}
+.picklist .none{padding:8px 10px;font-size:13px;color:var(--sub)}
 textarea.ed{width:100%;min-height:80px;border:1px solid var(--rose);border-radius:9px;padding:8px;font-size:14px}
 .ldots i{animation:b 1.2s infinite;font-style:normal}.ldots i:nth-child(2){animation-delay:.2s}.ldots i:nth-child(3){animation-delay:.4s}
 @keyframes b{0%,60%,100%{opacity:.2}30%{opacity:1}}
@@ -286,6 +295,10 @@ function confirmInline(btn, msg) { if (btn.dataset.armed) return true; btn.datas
 
 // one CEDLI line: name · date, time · mode (· venue)
 function calPrompt() { const l = S.d && S.d.calLink; return `<div class="small" style="margin-top:4px">${l ? `<a href="${esc(l)}" target="_blank" rel="noopener">Check the EXO Calendar of Events</a>` : "Check the EXO Calendar of Events"} for the time.</div>`; }
+// the meeting as a block: title line, then date, then mode/venue, each on its own line
+function cedliBlock(c, compulsory) {
+  return `<div class="mtg"><div><b>Next monthly meeting: ${esc(c.name || "EXO CEDLI")}</b></div><div>${esc(String(c.label || "").split(",")[0])}</div>${c.mode || c.venue ? `<div>${esc([c.mode, c.venue].filter(Boolean).join(" · "))}</div>` : ""}${compulsory ? "<div>Attendance is compulsory every month.</div>" : ""}${calPrompt()}</div>`;
+}
 // date only, no start time: FCs check the EXO Calendar of Events for the time
 function cedliLine(c) { return [c.name ? `<b>${esc(c.name)}</b>` : "", esc(String(c.label || "").split(",")[0]), c.mode ? esc(c.mode) : "", c.venue ? esc(c.venue) : ""].filter(Boolean).join(" · "); }
 
@@ -297,7 +310,7 @@ function journeyView() {
     <div class="small muted">${fc.rnf ? `RNF date: ${dLabel(fc.rnf)}` : "Your RNF date isn't in yet. Stages 2 to 4 open once it is."}</div></div>`;
   if (fc.ftp === "Pending completion") h += `<div class="card note small"><b>FTP:</b> your FTP is still pending completion. Inform your manager if you need help with it.</div>`;
   const k1 = j.cards.find(c => c.nextCedli);
-  if (k1 && fc.rnf) h += `<div class="card note cedli small"><b>Next monthly meeting:</b> ${cedliLine(k1.nextCedli)}. Attendance is compulsory every month.${calPrompt()}</div>`;
+  if (k1 && fc.rnf) h += `<div class="card note cedli small">${cedliBlock(k1.nextCedli, true)}</div>`;
   h += `<div class="seg"><button data-v="up" class="${S.view === "up" ? "on" : ""}">Up next</button><button data-v="next" class="${S.view === "next" ? "on" : ""}">All tasks</button><button data-v="stage" class="${S.view === "stage" ? "on" : ""}">By stage</button></div>`;
   const open = j.tasks.filter(t => t.open);
   if (S.view === "up") { $("main").innerHTML = h + upNextHtml(); bindUp(); $("main").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { S.view = b.dataset.v; journeyView(); }); return; }
@@ -420,7 +433,7 @@ function cardHtml(c) {
     ${c.got ? "" : '<span class="newtag">NEW</span>'}
     <h3>${esc(c.title)}${ed ? ` <button class="edit" data-ed="card_title" data-row="${c.titleRow}" data-old="${esc(c.title)}">✎</button>` : ""}</h3>
     <ul>${c.points.map(p => `<li>${lines(p.text)}${ed ? ` <button class="edit" data-ed="card_point" data-row="${p.row}" data-old="${esc(p.text)}">✎</button>` : ""}${p.mgr ? `<div class="small" style="margin-top:3px"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Managers</span>${lines(p.mgr)}${ed ? ` <button class="edit" data-ed="card_mgr" data-row="${p.row}" data-old="${esc(p.mgr)}">✎</button>` : ""}</div>` : ""}</li>`).join("")}</ul>
-    ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px"><b>Next monthly meeting:</b> ${cedliLine(c.nextCedli)}${calPrompt()}</div>` : ""}
+    ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px">${cedliBlock(c.nextCedli, false)}</div>` : ""}
     ${c.readMore ? `<div class="src">Read more: ${c.readLink ? `<a href="${esc(c.readLink)}" target="_blank" rel="noopener">${esc(c.readMore)}</a>` : linkify(c.readMore)}</div>` : ""}
     ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : `<button class="gotbtn" data-got="${esc(c.id)}"><span class="ck">✓</span>Got it</button><div class="gotnote">Tap once you've read and understood this.</div>`) : ""}
   </div>`;
@@ -631,7 +644,9 @@ function openPerson(id) {
 function personSheet(r) {
   const d = S.d, p = r ? r.person : { track: "New", sup: "Not started", ftp: "Unsure", active: "Yes", start: new Date().toISOString().slice(0, 10) };
   const opt = (arr, v) => arr.map(x => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
-  const mgrs = (d.coreList || []).filter(c => ["Xu Mingbao Edmund", "Tan Si Yan Jess", "Teo Yu Hao Shayne", "Xu Jing Jie Raymond", "Li Yichuan Mike", "Khoo Chuan Zheng Zachary"].includes(c.name)).map(c => c.alias);
+  // managers an FC can be tagged to: the highest tier only (Edmund, Jess, Shayne, Raymond)
+  const mgrs = (d.coreList || []).filter(c => ["Xu Mingbao Edmund", "Tan Si Yan Jess", "Teo Yu Hao Shayne", "Xu Jing Jie Raymond"].includes(c.name)).map(c => c.alias);
+  if (p.manager && !mgrs.includes(p.manager)) mgrs.push(p.manager);   // keep an older tag visible so saving doesn't wipe it
   const batches = (d.batches || []).map(b => b.name);
   let h = `<div class="hd"><h3>${r ? esc(p.name) : "Add inductee"}</h3><button class="x" data-x>×</button></div>
   ${p.test ? `<div class="card small" style="border-color:#c9b3ea;background:#f6f1fd"><b>Test FC.</b> Nothing here touches real records. Its owner changes the track, start and RNF from their own Test mode bar. You can tick on their behalf to try the monitoring side.</div>` : ""}
@@ -640,9 +655,9 @@ function personSheet(r) {
     <label class="w">Personal Gmail (their sign-in)<input id="pG" type="email" value="${esc(p.gmail || "")}"></label>
     <label>Track<select id="pT">${opt(d.tracks || ["New", "In-industry"], p.track)}</select></label>
     <label>Batch<select id="pB"><option value="">(none)</option>${opt(batches, p.batch)}</select></label>
-    <label>Mentor<input id="pM" value="${esc(p.mentor || "")}" placeholder="Alias"></label>
+    <label class="pick">Mentor<input id="pM" value="${esc(p.mentor || "")}" placeholder="Type a name" autocomplete="off"><div class="picklist" id="pMl"></div></label>
     <label>Manager<select id="pMg"><option value="">(choose)</option>${opt(mgrs, p.manager)}</select></label>
-    <label>OL<input id="pO" value="${esc(p.ol || "")}" placeholder="Alias"></label>
+    <label class="pick">OL<input id="pO" value="${esc(p.ol || "")}" placeholder="Type a name" autocomplete="off"><div class="picklist" id="pOl"></div></label>
     <label>Induction start<input id="pS" type="date" value="${esc(p.start || "")}"></label>
     <label>RNF date<input id="pR" type="date" value="${esc(p.rnf || "")}"></label>
     <label>FTP status<select id="pF">${opt(d.ftpStatus || [], p.ftp)}</select></label>
@@ -660,7 +675,10 @@ function personSheet(r) {
   }
   sheet(h, s => {
     s.querySelector("[data-x]").onclick = () => { closeSheet(); if (S.tab === "people") peopleView(); };
+    namePicker("pM"); namePicker("pO");
     if (p.test) $("pSave").onclick = null; else $("pSave").onclick = () => {
+      const bad = ["pM", "pO"].find(id => { const v = $(id).value.trim(); return v && !(S.d.exoList || []).some(x => x.alias === v) && v !== (id === "pM" ? p.mentor : p.ol); });
+      if (bad) { $(bad).focus(); return toast(`Pick the ${bad === "pM" ? "mentor" : "OL"} from the list`); }
       const person = { id: r ? p.id : "", name: $("pN").value, gmail: $("pG").value, track: $("pT").value, batch: $("pB").value, mentor: $("pM").value, manager: $("pMg").value, ol: $("pO").value, start: $("pS").value, rnf: $("pR").value, ftp: $("pF").value, sup: $("pSup").value, active: $("pA").value, addon: $("pAdd").value, notes: $("pNo").value };
       $("pSave").disabled = true;
       call("save_person", { person }).then(x => {
@@ -672,6 +690,20 @@ function personSheet(r) {
     s.querySelectorAll("[data-for]").forEach(b => b.onclick = () => { if (b.disabled) return; b.disabled = true; call("tick_for", { id: p.id, ref: b.dataset.for, done: b.dataset.done !== "1" }).then(x => { if (x.ok) personSheet(x); else { b.disabled = false; toast(x.error === "not_allowed" ? "Only Raymond or Mike can tick onboarding to the Core Group" : "Couldn't save"); } }); });
     s.querySelectorAll("[data-mt]").forEach(b => b.onclick = () => { if (b.disabled) return; b.disabled = true; call("mtick", { id: p.id, ref: b.dataset.mt, done: b.dataset.done !== "1" }).then(x => { if (x.ok) personSheet(x); else b.disabled = false; }); });
   });
+}
+// type-ahead: matches alias or full name (starts-with first), tap to pick; stores the alias like EXOians does
+function namePicker(id) {
+  const inp = $(id), box = $(id + "l"), list = S.d.exoList || [];
+  const show = () => {
+    const v = inp.value.trim().toLowerCase(); if (!v) { box.innerHTML = ""; return; }
+    const qs = v.split(/\s+/).filter(Boolean);
+    const sc = x => { const a = x.alias.toLowerCase(), n = x.name.toLowerCase(), ws = (a + " " + n).split(/\s+/);
+      return a.startsWith(v) ? 0 : qs.every(q => ws.some(w => w.startsWith(q))) ? 1 : (a.includes(v) || n.includes(v)) ? 2 : 9; };
+    const hits = list.map(x => [sc(x), x]).filter(z => z[0] < 9).sort((a, b) => a[0] - b[0] || a[1].alias.localeCompare(b[1].alias)).slice(0, 6).map(z => z[1]);
+    box.innerHTML = hits.length ? hits.map(x => `<button type="button" data-a="${esc(x.alias)}"><b>${esc(x.alias)}</b> <span>${esc(x.name)}</span></button>`).join("") : `<div class="none">No EXOian by that name</div>`;
+    box.querySelectorAll("[data-a]").forEach(b => b.onmousedown = e => { e.preventDefault(); inp.value = b.dataset.a; box.innerHTML = ""; });
+  };
+  inp.oninput = show; inp.onfocus = show; inp.onblur = () => setTimeout(() => box.innerHTML = "", 150);
 }
 function evText(e, j) {
   const t = (j.tasks.find(x => x.id === String(e.ref).split("#")[0]) || {}).text, c = (j.cards.find(x => x.id === e.ref) || {}).title;
@@ -697,7 +729,10 @@ function sheet(html, bind, modal) {
   if (!modal) sh.addEventListener("click", e => { if (e.target === sh) closeSheet(); });
   document.body.appendChild(sh); document.body.style.overflow = "hidden";
   if (bind) bind(sh);
+  autoGrow(sh);
 }
+// text boxes grow with what's typed (and open at the right height)
+function autoGrow(root) { (root || document).querySelectorAll("textarea").forEach(ta => { const fit = () => { ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + 2) + "px"; }; ta.style.overflow = "hidden"; ta.addEventListener("input", fit); fit(); }); }
 function closeSheet() { const s = $("shade"); if (s) s.remove(); document.body.style.overflow = ""; }
 
 openApp();
