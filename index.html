@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="62be8e0051">
+<meta name="xc-build" content="2b272099f9">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -672,18 +672,35 @@ function drawEdits(list) {
 
 /* ---------- People (core team) ---------- */
 function peopleView() {
-  $("main").innerHTML = `<div class="btns" style="margin:0 0 12px"><button class="btn" id="addP">+ Add inductee</button><button class="btn ghost" id="bat">Batches</button></div><div id="plist"><div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div></div>`;
+  $("main").innerHTML = `<div class="btns" style="margin:0 0 12px"><button class="btn" id="addP">+ Add inductee</button><button class="btn ghost" id="bat">Batches</button></div><input id="pq" class="search" type="search" placeholder="Search inductees by alias or full name" autocomplete="off" style="width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px 12px;border:1px solid #d6d9e0;border-radius:10px;font:inherit"><div id="plist"><div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div></div>`;
   $("addP").onclick = () => personSheet(null);
   $("bat").onclick = batchSheet;
   call("people").then(r => { if (!r.ok) return; S.people = r.people; S.d.batches = r.batches; drawPeople(); }).catch(() => toast("Couldn't reach Xcampus"));
 }
 function drawPeople() {
+  const byA = (a, b) => (a.alias || a.name).localeCompare(b.alias || b.name);
+  S.people.sort(byA);
   const act = S.people.filter(p => p.active !== "No" && !p.test), off = S.people.filter(p => p.active === "No" && !p.test), tst = S.people.filter(p => p.test);
-  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test || p.isTest ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.behind ? `<span class="pill un">${p.behind} past recommended</span>` : ""}${p.noFolder ? `<span class="pill od">No EXO Folder access</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
-    <div class="small muted">${esc(p.track)}${p.batch ? " · " + esc(p.batch) : ""} · ${esc(p.stage)}</div></div>
+  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test || p.isTest ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.alias || p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.behind ? `<span class="pill un">${p.behind} past recommended</span>` : ""}${p.noFolder ? `<span class="pill od">No EXO Folder access</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
+    ${p.alias && p.alias !== p.name ? `<div class="small muted">${esc(p.name)}</div>` : ""}<div class="small muted">${esc(p.track)}${p.batch ? " · " + esc(p.batch) : ""} · ${esc(p.stage)}</div></div>
     <div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}${p.test ? "" : `<br>SUP: ${esc(p.sup)}`}</div></div>`;
-  $("plist").innerHTML = (act.length ? `<div class="tasks">${act.map(row).join("")}</div>` : `<div class="card center"><h3>No inductees yet</h3><p class="muted">Tap “Add inductee” to start.</p></div>`) + (off.length ? `<h2 class="sec">Inactive</h2><div class="tasks">${off.map(row).join("")}</div>` : "")
-    + (tst.length ? `<h2 class="sec">Test FCs (only Yen Ling, Jess and Raymond see these)</h2><div class="tasks">${tst.map(row).join("")}</div>` : "");
+  const LIMIT = 10, q = ($("pq") ? $("pq").value : "").trim().toLowerCase(), qs = q.split(/\s+/).filter(Boolean);
+  const hit = p => { const ws = ((p.alias || "") + " " + (p.name || "")).toLowerCase().split(/\s+/); return qs.every(x => ws.some(w => w.startsWith(x))); };
+  let h = "";
+  if (qs.length) {
+    const all = act.concat(off, tst).filter(hit);
+    h = all.length ? `<div class="small muted" style="margin:0 0 6px">${all.length} found</div><div class="tasks">${all.map(row).join("")}</div>` : `<div class="card center"><p class="muted">No inductee matches “${esc(q)}”.</p></div>`;
+  } else {
+    const showAct = S.pAll ? act : act.slice(0, LIMIT);
+    h = act.length ? `<div class="tasks">${showAct.map(row).join("")}</div>` + (act.length > LIMIT ? `<button class="btn ghost sm" id="pMore" style="margin:8px 0 0">${S.pAll ? "Show fewer" : "Show all (" + act.length + ")"}</button>` : "")
+      : `<div class="card center"><h3>No inductees yet</h3><p class="muted">Tap “Add inductee” to start.</p></div>`;
+    if (off.length) h += `<h2 class="sec">Inactive</h2>` + (S.pOff ? `<div class="tasks">${off.map(row).join("")}</div>` : `<button class="btn ghost sm" id="pOff">Show inactive (${off.length})</button>`);
+    if (tst.length) h += `<h2 class="sec">Test FCs (only Yen Ling, Jess and Raymond see these)</h2><div class="tasks">${tst.map(row).join("")}</div>`;
+  }
+  $("plist").innerHTML = h;
+  if ($("pMore")) $("pMore").onclick = () => { S.pAll = !S.pAll; drawPeople(); };
+  if ($("pOff")) $("pOff").onclick = () => { S.pOff = true; drawPeople(); };
+  if ($("pq") && !$("pq").oninput) $("pq").oninput = () => drawPeople();
   $("plist").querySelectorAll("[data-pid]").forEach(el => el.onclick = () => openPerson(el.dataset.pid));
 }
 function openPerson(id) {
@@ -697,10 +714,11 @@ function personSheet(r) {
   const mgrs = (d.coreList || []).filter(c => ["Xu Mingbao Edmund", "Tan Si Yan Jess", "Teo Yu Hao Shayne", "Xu Jing Jie Raymond"].includes(c.name)).map(c => c.alias);
   if (p.manager && !mgrs.includes(p.manager)) mgrs.push(p.manager);   // keep an older tag visible so saving doesn't wipe it
   const batches = (d.batches || []).map(b => b.name);
-  let h = `<div class="hd"><h3>${r ? esc(p.name) : "Add inductee"}</h3><button class="x" data-x>×</button></div>
+  let h = `<div class="hd"><h3>${r ? esc(p.alias || p.name) : "Add inductee"}</h3><button class="x" data-x>×</button></div>
   ${p.test ? `<div class="card small" style="border-color:#c9b3ea;background:#f6f1fd"><b>Test FC.</b> Nothing here touches real records. Its owner changes the track, start and RNF from their own Test mode bar. You can tick on their behalf to try the monitoring side.</div>` : ""}
   <div class="card" ${p.test ? "hidden" : ""}><div class="f">
-    <label class="w">Full name<input id="pN" value="${esc(p.name || "")}"></label>
+    <label class="w pick">Alias (as in EXO FC Details)<input id="pN" value="${esc(p.alias || p.name || "")}" placeholder="e.g. Zaid" autocomplete="off"><div class="picklist" id="pNl"></div>
+      ${r ? (p.linked ? `<span class="small muted" style="font-weight:400">Full name: ${esc(p.name)}</span>` : `<span class="small" style="font-weight:400;color:#b45309">Not in EXO FC Details yet. It links up by itself once the alias is added there.</span>`) : ""}</label>
     <label class="w">Personal Gmail (their sign-in)<input id="pG" type="email" value="${esc(p.gmail || "")}"></label>
     <label>Track<select id="pT">${opt(d.tracks || ["New", "In-industry"], p.track)}</select></label>
     <label>Batch<select id="pB"><option value="">(none)</option>${opt(batches, p.batch)}</select></label>
@@ -725,7 +743,7 @@ function personSheet(r) {
   }
   sheet(h, s => {
     s.querySelector("[data-x]").onclick = () => { closeSheet(); if (S.tab === "people") peopleView(); };
-    namePicker("pM"); namePicker("pO");
+    namePicker("pM"); namePicker("pO"); namePicker("pN", true);
     if (p.test) $("pSave").onclick = null; else $("pSave").onclick = () => {
       const bad = ["pM", "pO"].find(id => { const v = $(id).value.trim(); return v && !(S.d.exoList || []).some(x => x.alias === v) && v !== (id === "pM" ? p.mentor : p.ol); });
       if (bad) { $(bad).focus(); return toast(`Pick the ${bad === "pM" ? "mentor" : "OL"} from the list`); }
@@ -742,7 +760,7 @@ function personSheet(r) {
   });
 }
 // type-ahead: matches alias or full name (starts-with first), tap to pick; stores the alias like EXOians does
-function namePicker(id) {
+function namePicker(id, free) {
   const inp = $(id), box = $(id + "l"), list = S.d.exoList || [];
   const show = () => {
     const v = inp.value.trim().toLowerCase(); if (!v) { box.innerHTML = ""; return; }
@@ -750,7 +768,7 @@ function namePicker(id) {
     const sc = x => { const a = x.alias.toLowerCase(), n = x.name.toLowerCase(), ws = (a + " " + n).split(/\s+/);
       return a.startsWith(v) ? 0 : qs.every(q => ws.some(w => w.startsWith(q))) ? 1 : (a.includes(v) || n.includes(v)) ? 2 : 9; };
     const hits = list.map(x => [sc(x), x]).filter(z => z[0] < 9).sort((a, b) => a[0] - b[0] || a[1].alias.localeCompare(b[1].alias)).slice(0, 6).map(z => z[1]);
-    box.innerHTML = hits.length ? hits.map(x => `<button type="button" data-a="${esc(x.alias)}"><b>${esc(x.alias)}</b> <span>${esc(x.name)}</span></button>`).join("") : `<div class="none">No EXOian by that name</div>`;
+    box.innerHTML = hits.length ? hits.map(x => `<button type="button" data-a="${esc(x.alias)}"><b>${esc(x.alias)}</b> <span>${esc(x.name)}</span></button>`).join("") : `<div class="none">${free ? "Not in EXO FC Details yet. You can still save it." : "No EXOian by that name"}</div>`;
     box.querySelectorAll("[data-a]").forEach(b => b.onmousedown = e => { e.preventDefault(); inp.value = b.dataset.a; box.innerHTML = ""; });
   };
   inp.oninput = show; inp.onfocus = show; inp.onblur = () => setTimeout(() => box.innerHTML = "", 150);
@@ -774,8 +792,8 @@ function batchSheet() {
 /* ---------- mentors: My mentees ---------- */
 function menteesView() {
   const list = S.d.mentees || [];
-  $("main").innerHTML = list.length ? `<div class="tasks">${list.map(p => `<div class="prow" data-mid="${esc(p.id)}"><div><div class="nm">${p.isTest ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.toConfirm ? `<span class="pill un">${p.toConfirm} to confirm</span>` : ""}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}</div>
-      <div class="small muted">${esc(p.track)} · you're their ${esc(p.role)} · ${esc(p.stage)}</div></div><div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}</div></div>`).join("")}</div>`
+  $("main").innerHTML = list.length ? `<div class="tasks">${list.map(p => `<div class="prow" data-mid="${esc(p.id)}"><div><div class="nm">${p.isTest ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.alias || p.name)}${p.toConfirm ? `<span class="pill un">${p.toConfirm} to confirm</span>` : ""}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}</div>
+      ${p.alias && p.alias !== p.name ? `<div class="small muted">${esc(p.name)}</div>` : ""}<div class="small muted">${esc(p.track)} · you're their ${esc(p.role)} · ${esc(p.stage)}</div></div><div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}</div></div>`).join("")}</div>`
     : `<div class="card center"><h3>No mentees yet</h3><p class="muted">FCs you mentor appear here once they're on Xcampus.</p></div>`;
   $("main").querySelectorAll("[data-mid]").forEach(el => el.onclick = () => openMentee(el.dataset.mid));
 }
@@ -789,7 +807,7 @@ function menteeSheet(r) {
   const conf = t => t.done ? `<button class="btn ghost sm" data-cf="${esc(t.id)}" data-v="0">Undo</button>`
     : t.video ? (t.claimed ? `<div class="btns" style="margin:0"><button class="btn sm" data-cf="${esc(t.id)}" data-v="1">Pass</button><button class="btn ghost sm" data-rd="${esc(t.id)}">Redo</button></div>` : `<span class="small muted">Not submitted yet</span>`)
     : `<button class="btn sm" data-cf="${esc(t.id)}" data-v="1">Confirm</button>`;
-  let h = `<div class="hd"><h3>${esc(p.name)}</h3><button class="x" data-x>×</button></div>
+  let h = `<div class="hd"><h3>${esc(p.alias || p.name)}</h3><button class="x" data-x>×</button></div>
     <div class="card small">${esc(p.track)} · Mentor ${esc(p.mentor || "–")} · OL ${esc(p.ol || "–")} · Manager ${esc(p.manager || "–")}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "RNF not in yet"} · ${j.done} of ${j.total} done
     ${p.addon ? `<div style="margin-top:8px"><span class="chip add" style="margin:0 6px 0 0">Additional requirement</span>${esc(p.addon)}</div>` : ""}</div>`;
   h += `<h2 class="sec">For you to confirm</h2><div class="tasks">${want.length ? want.map(t => `<div class="task ${t.done ? "done" : ""}"><div class="tbody"><div class="ttext">${esc(t.text)}</div><div class="meta">${t.done ? (t.video ? "Passed " : "Confirmed ") + tLabel(t.doneAt) : t.claimed ? `<span class="soon">${esc(p.name.split(" ")[0])} ${t.video ? "submitted it" : "says it's done"} · ${tLabel(t.claimedAt)}</span>` : t.redoAt ? `Redo requested · ${tLabel(t.redoAt)}` : whenHtml(t, today)}</div></div><div>${conf(t)}</div></div>`).join("") : `<div class="task"><div class="tbody muted">Nothing to confirm yet.</div></div>`}</div>`;
