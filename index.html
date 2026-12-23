@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="77f000d077">
+<meta name="xc-build" content="ff75186148">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -510,7 +510,7 @@ function bubbleHtml(m, i, where) {
     return `<div class="msg bot"><div class="bub"><div class="aq">${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</div><div class="ans2">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}</div>
       ${l.source ? `<div class="src">Source: ${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.source.replace(/:\s*https?:\/\/\S+/, ""))}</a>` : linkify(l.source)}</div>` : ""}
       ${m.fb ? "" : `<div class="fb">Did this answer it? <button class="chipb" data-fb="1" data-i="${i}" data-w="${where}">Yes</button><button class="chipb" data-fb="0" data-i="${i}" data-w="${where}">No</button></div>`}
-      ${m.alts && m.alts.length && !m.fb ? `<div class="alts">Or did you mean: ${m.alts.map(x => `<button class="chipb" data-alt="${esc(x.id)}" data-q="${esc(m.q)}" data-w="${where}">${esc(x.q)}</button>`).join("")}</div>` : ""}
+      ${m.alts && m.alts.length && !m.fb ? `<div class="alts">Or did you mean: ${m.alts.map(x => `<button class="chipb" data-alt="${esc(x.id)}" data-i="${i}" data-w="${where}">${esc(x.q)}</button>`).join("")}</div>` : ""}
       ${where !== "main" ? `<div class="cont"><a href="#" data-cont="${esc(where)}">Continue in Ask Xcampus ›</a></div>` : ""}</div></div>`;
   }
   return `<div class="msg bot"><div class="bub">${m.html}</div></div>`;
@@ -546,8 +546,14 @@ function bindChat(box, where) {
   box.querySelectorAll("[data-cont]").forEach(a => a.onclick = e => { e.preventDefault(); continueInAsk(a.dataset.cont); });
   box.querySelectorAll("[data-alt]").forEach(b => b.onclick = () => {
     const l = (S.d.library || []).find(x => x.id === b.dataset.alt); if (!l) return;
-    const th = threadOf(where), m = { who: "bot", kind: "answer", l, alts: [], q: b.dataset.q }; th.push(m);
-    call("question", { q: b.dataset.q, matched: l.id }).then(r => { if (r.ok) m.qid = r.qid; }).catch(() => {});
+    const th = threadOf(where), prev = th[Number(b.dataset.i)];
+    // the earlier answer: close its buttons and quietly note "picked another suggestion" (never an alert)
+    const rest = prev ? (prev.alts || []).filter(x => x.id !== l.id) : [];
+    if (prev && !prev.fb) { prev.fb = true; const pk = () => call("qfeedback", { qid: prev.qid, picked: true }).catch(() => {}); prev.qid ? pk() : setTimeout(pk, 2500); }
+    // show it as if they asked the suggested question themselves, and save it under that question
+    th.push({ who: "me", text: l.q });
+    const m = { who: "bot", kind: "answer", l, alts: rest, q: l.q }; th.push(m);
+    call("question", { q: l.q, matched: l.id }).then(r => { if (r.ok) m.qid = r.qid; }).catch(() => {});
     drawChat(where);
   });
   box.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => {
