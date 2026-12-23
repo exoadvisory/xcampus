@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="ef9328bde2">
+<meta name="xc-build" content="208d7e48b2">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -141,7 +141,9 @@ form.ask{display:flex;gap:8px;position:sticky;bottom:calc(10px + env(safe-area-i
 form.ask input{flex:1;border:1px solid var(--line);border-radius:22px;padding:11px 16px;font-size:16px;background:#fff}
 form.ask .btn{border-radius:22px}
 .chat.mini{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
-.chat.mini form.ask{position:static}
+body.hasdock main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body.hasdock .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+form.ask.dock{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:720px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:30}
 .qa .mgr,.bub .mgr{font-size:11px;font-weight:700;color:#5b2d96;background:#efe7fa;border-radius:8px;padding:1px 7px;margin-left:6px}
 .pick{position:relative}
 .picklist{position:absolute;left:0;right:0;top:100%;z-index:5;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.08);overflow:hidden}
@@ -274,6 +276,7 @@ function render() {
   testBar();
   const v = { journey: journeyView, know: knowView, ask: askView, people: peopleView, edits: editsView }[S.tab];
   v();
+  dockState();
 }
 
 /* ---------- test mode (Yen Ling, Jess, Raymond) ---------- */
@@ -334,6 +337,7 @@ function journeyView() {
   $("main").innerHTML = h;
   $("main").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { S.view = b.dataset.v; journeyView(); });
   bindTasks($("main"));
+  dockState();
 }
 function whenHtml(t, today) {
   if (t.done) return t.doneAt ? `Done ${tLabel(t.doneAt)}` : "Done";
@@ -365,6 +369,8 @@ function taskHtml(t, today, shut) {
     ${t.card && S.d.journey.cards.some(c => c.id === t.card) ? `<button class="chip k" data-card="${esc(t.card)}">Need to know: ${esc(S.d.journey.cards.find(c => c.id === t.card).title)}</button>` : ""}
     </div></div>`;
 }
+// the docked question box only exists in Up next (with an item) and Ask
+function dockState() { document.body.classList.toggle("hasdock", !!$("main").querySelector("form.ask.dock")); }
 function bindTasks(root) {
   root.querySelectorAll(".tick[data-ref]").forEach(b => b.onclick = () => {
     if (b.disabled) return; b.disabled = true;
@@ -422,6 +428,7 @@ function bindUp() {
   });
   m.querySelectorAll("a[data-v]").forEach(a => a.onclick = e => { e.preventDefault(); S.view = "next"; journeyView(); });
   const mc = m.querySelector(".chat.mini"); if (mc) drawChat(mc.dataset.chat);
+  dockState();
   const c = m.querySelector(".kcard"); if (c && S.d.fc) { const id = c.id.slice(2), k = S.d.journey.cards.find(x => x.id === id); if (k && !k.seen) { call("seen", { cards: [id] }).catch(() => {}); k.seen = Date.now(); } }
 }
 
@@ -516,7 +523,7 @@ function drawChat(where) {
   const th = threadOf(where), sug = th.some(m => m.who === "me") ? [] : chatSuggest(where);
   box.querySelector(".thread").innerHTML = th.map((m, i) => bubbleHtml(m, i, where)).join("") + (sug.length ? `<div class="sugg">${where === "main" ? "Try asking:" : "Others asked:"} ${sug.map(l => `<button class="chipb" data-sq="${esc(l.q)}" data-w="${where}">${esc(l.q)}</button>`).join("")}</div>` : "");
   bindChat(box, where);
-  if (where === "main") { const tEl = box.querySelector(".thread"); tEl.scrollTop = tEl.scrollHeight; window.scrollTo(0, document.body.scrollHeight); }
+  if (threadOf(where).some(m => m.who === "me")) { const last = box.querySelector(".thread .msg:last-child"); if (last) { const prev = last.previousElementSibling; (prev && prev.classList.contains("me") ? prev : last).scrollIntoView({ block: "start", behavior: "smooth" }); } }
 }
 function bindChat(box, where) {
   box.querySelectorAll("[data-sq]").forEach(b => b.onclick = () => sendQ(b.dataset.sq, where));
@@ -540,7 +547,7 @@ function bindChat(box, where) {
 }
 function chatBox(where, compact) {
   return `<div class="chat ${compact ? "mini" : ""}" data-chat="${esc(where)}"><div class="thread"></div>
-    <form class="ask"><input placeholder="${compact ? "Got a question? Type it here" : "Type your question…"}" autocomplete="off" maxlength="300"><button class="btn" aria-label="Send">Ask</button></form></div>`;
+    <form class="ask dock"><input placeholder="${compact ? "Got a question? Type it here" : "Type your question…"}" autocomplete="off" maxlength="300"><button class="btn" aria-label="Send">Ask</button></form></div>`;
 }
 function askView() {
   const me = S.d.me, nm = (S.d.fc && S.d.fc.name ? S.d.fc.name.split(" ")[0] : (me.alias || "")).trim();
