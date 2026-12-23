@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="ff75186148">
+<meta name="xc-build" content="d76fddcfa8">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -194,9 +194,18 @@ function tLabel(ms) { if (!ms) return ""; const d = new Date(ms); return `${d.ge
 function daysTo(ymd, today) { return Math.round((Date.parse(ymd) - Date.parse(today)) / 864e5); }
 
 /* ---------- server ---------- */
-function api(body, ms = 30000) {
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-  return fetch(XC.exec, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: ctl.signal }).then(r => r.json()).finally(() => clearTimeout(t));
+// Read-only calls retry quietly (Google hiccups, slow networks). Saves are sent once, so nothing is saved twice.
+const SAFE = ["signin", "open", "people", "person", "mentees", "mentee", "questions", "edits"], WAITS = [1500, 4000];
+function api(body, ms = 25000) {
+  const tries = SAFE.indexOf(body.action) >= 0 ? WAITS.length + 1 : 1;
+  const once = () => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    return fetch(XC.exec, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: ctl.signal })
+      .then(r => r.json()).then(j => { if (j && j.error === "server" && j.msg) throw new Error("server"); return j; })
+      .finally(() => clearTimeout(t));
+  };
+  const go = n => once().catch(e => n + 1 < tries ? new Promise(ok => setTimeout(ok, WAITS[n])).then(() => go(n + 1)) : Promise.reject(e));
+  return go(0);
 }
 const call = (action, extra) => api(Object.assign({ action, token: S.pass, test: S.test }, extra || {})).then(r => {
   if (r && r.error === "invalid_token") { wipe(); showSignIn("Your sign-in expired. Please sign in again."); throw new Error("expired"); }
@@ -239,7 +248,7 @@ function notListed(email) {
   screen(`<h3>This account isn't on Xcampus yet</h3><p class="muted">Xcampus is for new EXO FCs and the core team. If you're joining EXO, ask Yen Ling to add the Gmail you're using.</p>${email ? `<p class="small">Signed in as ${esc(email)}</p>` : ""}<div class="btns" style="justify-content:center"><button class="btn" id="sw">Use another account</button></div>`);
   $("sw").onclick = () => { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); showSignIn(); };
 }
-function offline(retry) { screen(`<h3>Couldn't reach Xcampus</h3><p class="muted">Check your connection and try again.</p><div class="btns" style="justify-content:center"><button class="btn" id="rt">Try again</button></div>`); $("rt").onclick = retry; }
+function offline(retry) { screen(`<h3>Xcampus is taking longer than usual</h3><p class="muted">This is usually a short hiccup on Google's side, and your progress is saved. Wait a moment, then try again.</p><div class="btns" style="justify-content:center"><button class="btn" id="rt">Try again</button></div>`); $("rt").onclick = () => { screen(`<h3><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></h3>`); retry(); }; }
 function signOut() { wipe(); if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); showSignIn(); }
 
 /* ---------- open ---------- */
@@ -247,7 +256,8 @@ function openApp() {
   if (XC.exec.indexOf("{{") === 0) return screen(`<h3>Xcampus is being set up</h3><p class="muted">Check back soon.</p>`);
   S.pass = S.pass || loadPass(); if (!S.pass) return showSignIn();
   try { S.test = localStorage.getItem("xc-test") === "1"; } catch (e) {}
-  call("open").then(r => {
+  const slow = setTimeout(() => { const c = document.querySelector("#main .center"); if (c && c.querySelector(".ldots") && !c.querySelector(".slow")) c.insertAdjacentHTML("beforeend", '<p class="small muted slow">Taking a little longer than usual. Hang on…</p>'); }, 8000);
+  call("open").finally(() => clearTimeout(slow)).then(r => {
     if (!r.ok) { if (r.error === "no_access") return notListed(r.email); throw new Error(r.error); }
     if (S.test && !r.test) { S.test = false; try { localStorage.removeItem("xc-test"); } catch (e) {} }
     S.d = r; render(); notice();
@@ -297,7 +307,7 @@ function testBar() {
     <label>RNF <select id="tpR"><option value="">not yet</option><option value="x" ${p.rnfAgo !== "" && p.rnfAgo != null ? "selected" : ""}>days ago:</option></select><input class="n" id="tpRd" type="number" value="${p.rnfAgo !== "" && p.rnfAgo != null ? p.rnfAgo : 0}"></label>
     <input id="tpA" placeholder="Additional requirement (optional)" value="${esc(p.addon || "")}" style="flex:1;min-width:160px">
     <button class="btn rose" id="tpGo">Apply</button><button class="btn ghost" id="tpReset">Reset progress</button></div>`;
-  $("tpGo").onclick = () => { $("tpGo").disabled = true; call("persona", { track: $("tpT").value, startAgo: $("tpS").value, rnfAgo: $("tpR").value ? $("tpRd").value : "", addon: $("tpA").value }).then(r => { if (r.ok) { S.d = r; render(); toast("Test FC updated"); } else toast("Couldn't update"); }).catch(() => toast("Couldn't reach Xcampus")); };
+  $("tpGo").onclick = () => { $("tpGo").disabled = true; call("persona", { track: $("tpT").value, startAgo: $("tpS").value, rnfAgo: $("tpR").value ? $("tpRd").value : "", addon: $("tpA").value }).then(r => { if (r.ok) { S.d = r; render(); toast("Test FC updated"); } else toast("Couldn't update"); }).catch(() => toast("Not saved: connection hiccup. Try again in a moment.")); };
   $("tpReset").onclick = () => { if (!confirmInline($("tpReset"), "Tap again to clear test ticks")) return; call("reset").then(r => { if (r.ok) { S.d = r; render(); toast("Test progress cleared"); } }); };
 }
 function confirmInline(btn, msg) { if (btn.dataset.armed) return true; btn.dataset.armed = "1"; const t = btn.textContent; btn.textContent = msg; setTimeout(() => { btn.textContent = t; delete btn.dataset.armed; }, 3000); return false; }
@@ -390,7 +400,7 @@ function bindTasks(root) {
       if (r.ok && done && tk && tk.needsMentor) { S.d = r; render(); toast(tk.video ? "Submitted for Pass / Redo" : `Sent to ${tk.mentor || "your mentor"} to confirm`); return; }
       if (r.ok) { S.d = r; render(); if (done) toast(S.tab === "journey" && S.view === "up" ? "Nice, done ✓" : "Ticked", "Undo", () => call("tick", { ref: b.dataset.ref, done: false }).then(x => { if (x.ok) { S.d = x; render(); toast("Unticked"); } })); else toast("Unticked"); }
       else { b.disabled = false; b.classList.toggle("on", !done); toast(r.error === "locked" ? `Do ${r.lockedBy} first` : "Couldn't save that tick"); }
-    }).catch(() => { b.disabled = false; b.classList.toggle("on", !done); toast("Couldn't reach Xcampus"); });
+    }).catch(() => { b.disabled = false; b.classList.toggle("on", !done); toast("Not saved: connection hiccup. Try again in a moment."); });
   });
   root.querySelectorAll("[data-card]").forEach(b => b.onclick = () => openCard(b.dataset.card));
 }
@@ -478,7 +488,7 @@ function bindCards(root) {
       if (S.tab === "journey" && S.view === "up" && $("main").querySelector("#k-" + id)) { const el = $("k-" + id); el.outerHTML = cardHtml(c); setTimeout(() => { if (S.tab === "journey" && S.view === "up") journeyView(); }, 600); }
       else { const el = $("k-" + id); if (el) { el.outerHTML = cardHtml(c); bindCards($("main")); } }
       const tb = $("tabs").querySelector('[data-tab="know"]'); if (tb) tb.innerHTML = "Need to know" + (S.d.journey.unread ? `<span class="badge">${S.d.journey.unread}</span>` : "");
-    }).catch(() => { b.disabled = false; toast("Couldn't reach Xcampus"); });
+    }).catch(() => { b.disabled = false; toast("Not saved: connection hiccup. Try again in a moment."); });
   });
   bindEdits(root);
 }
@@ -621,7 +631,7 @@ function bindEdits(root) {
           if (!r.ok) { $("edS").disabled = false; return toast(r.error === "changed" ? "Someone changed this in the Sheet. Reload and try again." : "Couldn't save"); }
           closeSheet(); toast(r.applied ? "Saved" : "Sent to Yen Ling for approval");
           if (r.applied) openApp();
-        }).catch(() => { $("edS").disabled = false; toast("Couldn't reach Xcampus"); });
+        }).catch(() => { $("edS").disabled = false; toast("Not saved: connection hiccup. Try again in a moment."); });
       };
     });
   });
@@ -681,7 +691,7 @@ function peopleView() {
   $("main").innerHTML = `<div class="btns" style="margin:0 0 12px"><button class="btn" id="addP">+ Add inductee</button><button class="btn ghost" id="bat">Batches</button></div><input id="pq" class="search" type="search" placeholder="Search inductees by alias or full name" autocomplete="off" style="width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px 12px;border:1px solid #d6d9e0;border-radius:10px;font:inherit"><div id="plist"><div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div></div>`;
   $("addP").onclick = () => personSheet(null);
   $("bat").onclick = batchSheet;
-  call("people").then(r => { if (!r.ok) return; S.people = r.people; S.d.batches = r.batches; drawPeople(); }).catch(() => toast("Couldn't reach Xcampus"));
+  call("people").then(r => { if (!r.ok) return; S.people = r.people; S.d.batches = r.batches; drawPeople(); }).catch(() => toast("Couldn't load: connection hiccup. Try again in a moment."));
 }
 function drawPeople() {
   const byA = (a, b) => (a.alias || a.name).localeCompare(b.alias || b.name);
@@ -711,7 +721,7 @@ function drawPeople() {
 }
 function openPerson(id) {
   sheet(`<div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div>`);
-  call("person", { id }).then(r => { if (!r.ok) return toast("Couldn't open"); personSheet(r); }).catch(() => toast("Couldn't reach Xcampus"));
+  call("person", { id }).then(r => { if (!r.ok) return toast("Couldn't open"); personSheet(r); }).catch(() => toast("Couldn't load: connection hiccup. Try again in a moment."));
 }
 function personSheet(r) {
   const d = S.d, p = r ? r.person : { track: "New", sup: "Not started", ftp: "Unsure", active: "Yes", start: new Date().toISOString().slice(0, 10) };
@@ -759,7 +769,7 @@ function personSheet(r) {
         $("pSave").disabled = false;
         if (!x.ok) return toast({ name: "Type their alias", alias_clash: "Two people in EXO FC Details share this alias. Use alias + surname (e.g. Joey Tio), and let Yen Ling know", gmail: "Check the Gmail address", gmail_used: `That Gmail is already used by ${x.by}` }[x.error] || "Couldn't save");
         toast(r ? "Saved" : "Added"); personSheet(x);
-      }).catch(() => { $("pSave").disabled = false; toast("Couldn't reach Xcampus"); });
+      }).catch(() => { $("pSave").disabled = false; toast("Not saved: connection hiccup. Try again in a moment."); });
     };
     s.querySelectorAll("[data-for]").forEach(b => b.onclick = () => { if (b.disabled) return; b.disabled = true; call("tick_for", { id: p.id, ref: b.dataset.for, done: b.dataset.done !== "1" }).then(x => { if (x.ok) personSheet(x); else { b.disabled = false; toast(x.error === "not_allowed" ? "Only Raymond or Mike can tick onboarding to the Core Group" : "Couldn't save"); } }); });
     s.querySelectorAll("[data-mt]").forEach(b => b.onclick = () => { if (b.disabled) return; b.disabled = true; call("mtick", { id: p.id, ref: b.dataset.mt, done: b.dataset.done !== "1" }).then(x => { if (x.ok) personSheet(x); else b.disabled = false; }); });
@@ -805,7 +815,7 @@ function menteesView() {
 }
 function openMentee(id) {
   sheet(`<div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div>`);
-  call("mentee", { id }).then(r => { if (!r.ok) return toast("Couldn't open"); menteeSheet(r); }).catch(() => toast("Couldn't reach Xcampus"));
+  call("mentee", { id }).then(r => { if (!r.ok) return toast("Couldn't open"); menteeSheet(r); }).catch(() => toast("Couldn't load: connection hiccup. Try again in a moment."));
 }
 function menteeSheet(r) {
   const p = r.person, j = r.journey, today = j.today;
