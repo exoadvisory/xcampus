@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="a537518312">
+<meta name="xc-build" content="62be8e0051">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -679,7 +679,7 @@ function peopleView() {
 }
 function drawPeople() {
   const act = S.people.filter(p => p.active !== "No" && !p.test), off = S.people.filter(p => p.active === "No" && !p.test), tst = S.people.filter(p => p.test);
-  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test || p.isTest ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.behind ? `<span class="pill un">${p.behind} past recommended</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
+  const row = p => `<div class="prow" data-pid="${esc(p.id)}"><div><div class="nm">${p.test || p.isTest ? '<span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 6px 0 0">TEST</span>' : ""}${esc(p.name)}${p.overdue ? `<span class="pill od">${p.overdue} overdue</span>` : ""}${p.behind ? `<span class="pill un">${p.behind} past recommended</span>` : ""}${p.noFolder ? `<span class="pill od">No EXO Folder access</span>` : ""}${p.unread ? `<span class="pill un">${p.unread} unread</span>` : ""}${p.active === "No" ? '<span class="pill off">inactive</span>' : ""}</div>
     <div class="small muted">${esc(p.track)}${p.batch ? " · " + esc(p.batch) : ""} · ${esc(p.stage)}</div></div>
     <div class="r">${p.done}/${p.total}<br>${p.rnf ? "RNF " + dLabel(p.rnf) : "no RNF yet"}${p.test ? "" : `<br>SUP: ${esc(p.sup)}`}</div></div>`;
   $("plist").innerHTML = (act.length ? `<div class="tasks">${act.map(row).join("")}</div>` : `<div class="card center"><h3>No inductees yet</h3><p class="muted">Tap “Add inductee” to start.</p></div>`) + (off.length ? `<h2 class="sec">Inactive</h2><div class="tasks">${off.map(row).join("")}</div>` : "")
@@ -718,7 +718,8 @@ function personSheet(r) {
   if (r) {
     const j = r.journey, today = j.today;
     h += `<h2 class="sec">Progress · ${j.done} of ${j.total}</h2><div class="tasks">${j.tasks.filter(t => t.open).map(t => `<div class="task ${t.done ? "done" : ""}"><button class="tick ${t.done ? "on" : ""}" data-for="${esc(t.id)}" data-done="${t.done ? 1 : 0}" ${t.modules ? "disabled" : ""}></button><div class="tbody"><div class="ttext">${t.addon ? '<span class="chip add" style="margin:0 6px 0 0">Additional</span>' : ""}${esc(t.text)}</div><div class="meta">${whenHtml(t, today)}${t.modules ? ` · ${t.modules.filter(m => m.done).length}/${t.modules.length} modules` : ""}</div></div></div>`).join("")}</div>`;
-    h += `<h2 class="sec">Manager tasks</h2><div class="tasks">${r.mtasks.map(m => `<div class="task ${m.done ? "done" : ""}"><button class="tick ${m.done ? "on" : ""}" data-mt="${esc(m.id)}" data-done="${m.done ? 1 : 0}" ${m.auto ? "disabled" : ""}></button><div class="tbody"><div class="ttext">${esc(m.text)}</div><div class="meta">${m.done ? "Done " + tLabel(m.at) : esc(m.when)} · reminder: ${esc(m.to)}</div></div></div>`).join("")}</div>`;
+    if (r.access && r.access.length) h += `<h2 class="sec">Drive access · checked live</h2><div class="card small">${r.access.map(a => `<div style="padding:3px 0">${a.has === null ? "?" : a.has ? "✅" : "❌"} ${esc(a.name)} <span class="muted">${a.has === null ? "couldn't check" : a.has ? "has access" : "no access yet for " + esc(p.gmail)}</span></div>`).join("")}</div>`;
+    h += `<h2 class="sec">Manager tasks</h2><div class="tasks">${r.mtasks.map(m => `<div class="task ${m.done ? "done" : ""}"><button class="tick ${m.done ? "on" : ""}" data-mt="${esc(m.id)}" data-done="${m.done ? 1 : 0}" ${m.auto ? "disabled" : ""}></button><div class="tbody"><div class="ttext">${esc(m.text)}</div><div class="meta">${m.driveCheck ? (m.done ? "✓ Checked from Drive sharing" : "Not on the sharing list yet (checked from Drive)") : m.done ? "Done " + tLabel(m.at) : esc(m.when)} · reminder: ${esc(m.to)}</div></div></div>`).join("")}</div>`;
     h += `<h2 class="sec">Need to know · read</h2><div class="card small">${j.cards.map(c => `<div style="padding:3px 0">${c.got ? "✓" : "○"} ${esc(c.title)} <span class="muted">${c.got ? "Got it " + tLabel(c.got) : c.seen ? "shown " + tLabel(c.seen) + ", not acknowledged" : "not opened yet"}</span></div>`).join("")}</div>`;
     h += `<h2 class="sec">Record</h2><div class="card"><ul class="tl">${r.timeline.length ? r.timeline.map(e => `<li><time>${tLabel(e.t)}</time>${esc(evText(e, j))}</li>`).join("") : "<li>Nothing yet</li>"}</ul></div>`;
   }
