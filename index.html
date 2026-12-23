@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="a0917d898c">
+<meta name="xc-build" content="a4574ef9e4">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -124,6 +124,10 @@ h2.sec.warn{color:var(--warn)}
 .got{margin-top:12px;padding:10px 12px;border-radius:10px;background:#e8f4ee;color:var(--ok);font-weight:700;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90%}
 .mtg div+div{margin-top:2px}
+.qr{display:flex;gap:10px;margin-top:12px;align-items:stretch}
+.qr .qrmain{flex:2;margin:0}
+.qrlater{flex:1;border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:12px;font-weight:700;font-size:16px;cursor:pointer;padding:12px}
+.qr button:disabled{opacity:.6}
 .tasks.up > .task > .tick{display:none}
 .chat{display:flex;flex-direction:column;gap:8px}
 .chat .thread{display:flex;flex-direction:column;gap:8px}
@@ -378,7 +382,7 @@ function bindTasks(root) {
     const done = b.dataset.done !== "1";
     b.classList.toggle("on", done);
     call("tick", { ref: b.dataset.ref, done }).then(r => {
-      if (r.ok) { S.d = r; render(); if (done) toast("Ticked", "Undo", () => call("tick", { ref: b.dataset.ref, done: false }).then(x => { if (x.ok) { S.d = x; render(); toast("Unticked"); } })); else toast("Unticked"); }
+      if (r.ok) { S.d = r; render(); if (done) toast(S.tab === "journey" && S.view === "up" ? "Nice, done ✓" : "Ticked", "Undo", () => call("tick", { ref: b.dataset.ref, done: false }).then(x => { if (x.ok) { S.d = x; render(); toast("Unticked"); } })); else toast("Unticked"); }
       else { b.disabled = false; b.classList.toggle("on", !done); toast(r.error === "locked" ? `Do ${r.lockedBy} first` : "Couldn't save that tick"); }
     }).catch(() => { b.disabled = false; b.classList.toggle("on", !done); toast("Couldn't reach Xcampus"); });
   });
@@ -410,17 +414,21 @@ function upNextHtml() {
   }
   const x = q[0], n = `<div class="small muted" style="margin:2px 4px 8px">${q.length === 1 ? "Last one" : `1 of ${q.length}`}</div>`;
   let body;
-  if (x.kind === "card") body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">NEED TO KNOW</div>${cardHtml(x.c)}`;
-  else body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">TO DO</div><div class="tasks up">${taskHtml(x.t, j.today)}</div>${x.t.modules ? "" : `<button class="gotbtn" data-done-up="${esc(x.t.id)}"><span class="ck">✓</span>Done</button>`}`;
+  const later = `<button class="qrlater" data-later="${esc(x.kind + ":" + x.id)}">Later</button>`;
+  if (x.kind === "card") body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">NEED TO KNOW</div>${cardHtml(x.c, true)}
+    <div class="qr"><button class="gotbtn qrmain" data-got="${esc(x.c.id)}"><span class="ck">✓</span>Got it</button>${later}</div><div class="gotnote">Tap Got it once you've read and understood this.</div>`;
+  else body = `<div class="small muted" style="margin:0 4px 6px;font-weight:700;letter-spacing:.5px">TO DO</div><div class="tasks up">${taskHtml(x.t, j.today)}</div>
+    <div class="qr">${x.t.modules ? "" : `<button class="gotbtn qrmain" data-done-up="${esc(x.t.id)}"><span class="ck">✓</span>Done</button>`}${later}</div>`;
   const ck = x.kind === "card" ? x.id : (x.t.card || "");
-  return n + body + `<button class="btn ghost" data-later="${esc(x.kind + ":" + x.id)}" style="width:100%;justify-content:center;margin-top:10px;padding:12px">I'll come back later</button>
+  return n + body + `
     ${chatBox(x.kind + ":" + x.id + "|" + ck, true)}
     <p class="small muted" style="text-align:center;margin-top:14px"><a href="#" data-v="next">See everything</a></p>`;
 }
 function bindUp() {
   const m = $("main");
   bindTasks(m); bindCards(m);
-  m.querySelectorAll("[data-done-up]").forEach(b => b.onclick = () => { const tk = m.querySelector(`.tick[data-ref="${b.dataset.doneUp}"]`); if (tk) tk.click(); });
+  m.querySelectorAll("[data-done-up]").forEach(b => b.onclick = () => { m.querySelectorAll(".qr button").forEach(x => x.disabled = true); const tk = m.querySelector(`.tick[data-ref="${b.dataset.doneUp}"]`); if (tk) tk.click(); });
+  m.querySelectorAll(".qr [data-got]").forEach(b => b.addEventListener("click", () => setTimeout(() => m.querySelectorAll(".qr button").forEach(x => x.disabled = true), 0)));
   m.querySelectorAll("[data-later]").forEach(b => b.onclick = () => {
     const k = b.dataset.later, l = laterList().filter(x => x !== k); l.push(k);
     try { sessionStorage.setItem(laterKey(), JSON.stringify(l)); } catch (e) {}
@@ -435,7 +443,7 @@ function bindUp() {
 
 /* ---------- Need to know ---------- */
 function canEdit() { const me = S.d.me; return (me.admin || me.manager) && !S.test; }
-function cardHtml(c) {
+function cardHtml(c, noGot) {
   const ed = canEdit();
   return `<div class="card kcard ${c.got ? "" : "new"}" id="k-${esc(c.id)}">
     ${c.got ? "" : '<span class="newtag">NEW</span>'}
@@ -443,7 +451,7 @@ function cardHtml(c) {
     <ul>${c.points.map(p => `<li>${lines(p.text)}${ed ? ` <button class="edit" data-ed="card_point" data-row="${p.row}" data-old="${esc(p.text)}">✎</button>` : ""}${p.mgr ? `<div class="small" style="margin-top:3px"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Managers</span>${lines(p.mgr)}${ed ? ` <button class="edit" data-ed="card_mgr" data-row="${p.row}" data-old="${esc(p.mgr)}">✎</button>` : ""}</div>` : ""}</li>`).join("")}</ul>
     ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px">${cedliBlock(c.nextCedli, false)}</div>` : ""}
     ${c.readMore ? `<div class="src">Read more: ${c.readLink ? `<a href="${esc(c.readLink)}" target="_blank" rel="noopener">${esc(c.readMore)}</a>` : linkify(c.readMore)}</div>` : ""}
-    ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : `<button class="gotbtn" data-got="${esc(c.id)}"><span class="ck">✓</span>Got it</button><div class="gotnote">Tap once you've read and understood this.</div>`) : ""}
+    ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : noGot ? "" : `<button class="gotbtn" data-got="${esc(c.id)}"><span class="ck">✓</span>Got it</button><div class="gotnote">Tap once you've read and understood this.</div>`) : ""}
   </div>`;
 }
 function knowView() {
