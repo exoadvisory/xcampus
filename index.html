@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="84a9145383">
+<meta name="xc-build" content="abbc928822">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -177,8 +177,8 @@ const S = { pass: null, d: null, tab: "", test: false, view: "up", q: "", gis: n
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // [words](https://link) in the Sheet shows "words" as the link; a bare https:// address is linked as it is
-// Sources: parts like "…confirmed by Yen Ling" stay in the Sheet as a record but aren't shown
-const srcShow = s => String(s || "").split(/\s*;\s*/).filter(p => p && !/confirmed by yen ling/i.test(p)).join("; ");
+// Sources: parts saying "…confirmed by <person>" stay in the Sheet as a record but aren't shown
+const srcShow = s => String(s || "").split(/\s*;\s*/).filter(p => p && !/confirmed by /i.test(p)).join("; ");
 const linkify = s => esc(s).replace(/\[([^\]<]+)\]\((https?:\/\/[^\s)<]+)\)|(https?:\/\/[^\s<]+[^\s<.,;:)])/g,
   (m, t, u, bare) => `<a href="${u || bare}" target="_blank" rel="noopener">${t || bare}</a>`);
 function toast(m, act, fn, ms) {
