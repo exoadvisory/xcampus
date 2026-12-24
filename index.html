@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="373a20b355">
+<meta name="xc-build" content="99039ad58e">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -209,7 +209,7 @@ function daysTo(ymd, today) { return Math.round((Date.parse(ymd) - Date.parse(to
 
 /* ---------- server ---------- */
 // Read-only calls retry quietly (Google hiccups, slow networks). Saves are sent once, so nothing is saved twice.
-const SAFE = ["signin", "open", "people", "person", "mentees", "mentee", "questions", "edits"], WAITS = [1500, 4000];
+const SAFE = ["signin", "open", "people", "person", "mentees", "mentee", "questions", "edits", "allq"], WAITS = [1500, 4000];
 function api(body, ms = 25000) {
   const tries = SAFE.indexOf(body.action) >= 0 ? WAITS.length + 1 : 1;
   const once = () => {
@@ -269,6 +269,7 @@ function signOut() { wipe(); if (window.google && google.accounts) google.accoun
 function openApp() {
   if (XC.exec.indexOf("{{") === 0) return screen(`<h3>Xcampus is being set up</h3><p class="muted">Check back soon.</p>`);
   S.pass = S.pass || loadPass(); if (!S.pass) return showSignIn();
+  S.aq = null;   // Questions filters never carry over to another person
   try { S.test = localStorage.getItem("xc-test") === "1"; } catch (e) {}
   const slow = setTimeout(() => { const c = document.querySelector("#main .center"); if (c && c.querySelector(".ldots") && !c.querySelector(".slow")) c.insertAdjacentHTML("beforeend", '<p class="small muted slow">Taking a little longer than usual. Hang on…</p>'); }, 8000);
   call("open").finally(() => clearTimeout(slow)).then(r => {
@@ -292,6 +293,7 @@ function tabsFor() {
   if (d.fc) return [["journey", "My journey"], ["know", "Need to know", d.journey.unread], ["ask", "Ask Xcampus"]];
   if (d.me.role === "mentor") return [["mentees", "My mentees", (d.mentees || []).reduce((n, x) => n + (x.toConfirm || 0), 0)], ["ask", "Ask Xcampus"]];
   const t = [["people", "People"], ["ask", "Ask Xcampus"]];
+  if (me.insights) t.push(["asked", "Questions"]);
   if (me.admin) t.push(["edits", "Edits", (d.pendingEdits || 0) + (d.openQuestions || 0)]);
   return t;
 }
@@ -304,7 +306,7 @@ function render() {
   $("tabs").innerHTML = tabs.map(t => `<button data-tab="${t[0]}" class="${S.tab === t[0] ? "on" : ""}">${t[1]}${t[2] ? `<span class="badge">${t[2]}</span>` : ""}</button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
   testBar();
-  const v = { journey: journeyView, know: knowView, ask: askView, people: peopleView, edits: editsView, mentees: menteesView }[S.tab];
+  const v = { journey: journeyView, know: knowView, ask: askView, people: peopleView, asked: askedView, edits: editsView, mentees: menteesView }[S.tab];
   v();
   dockState();
 }
@@ -685,6 +687,48 @@ function drawQuestions(list) {
       <label class="w">Source (optional)<input id="nwS"></label></div><div class="btns"><button class="btn" id="nwGo">Add to the Library</button></div></div>`, s => {
       s.querySelector("[data-x]").onclick = closeSheet;
       $("nwGo").onclick = () => { if (!$("nwA").value.trim()) return toast("Write the answer"); call("resolve", { qid: q.id, mode: "new", q: $("nwQ").value, a: $("nwA").value, for: $("nwF").value, card: $("nwC").value.trim(), source: $("nwS").value }).then(done); };
+    });
+  });
+}
+/* ---------- Questions: everything FCs asked (Yen Ling, Jess, Raymond); only Yen Ling can fix ---------- */
+const SIG = { none: ["No answer found", "#fde8e8", "#9b1c1c"], no: ["Tapped No", "#fde8e8", "#9b1c1c"], picked: ["Picked another answer", "#fff4d6", "#8a5a00"], again: ["Asked again", "#fff4d6", "#8a5a00"] };
+function askedView() {
+  S.aq = S.aq || { days: 30, f: "all", s: "" };
+  $("main").innerHTML = `<h2 class="sec">Questions asked</h2><p class="small muted" style="margin-top:-4px">Every question typed into Ask Xcampus, by everyone (test mode left out). Possibly missed = no answer found, tapped No, picked another answer, or asked again within 2 minutes.</p><div id="aqT"></div><div id="aqL"><div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div></div>`;
+  call("allq").then(r => { if (!r.ok) { $("aqL").innerHTML = `<div class="card center"><p class="muted" style="margin:0">Couldn't load.</p></div>`; return; } S.aq.list = r.questions; S.aq.admin = r.admin && !S.test; drawAsked(); });
+}
+function libTitle(id) { const l = (S.d.library || []).find(x => x.id === id); return l ? `${id} · ${l.q}` : id; }
+function drawAsked() {
+  const A = S.aq, from = A.days ? Date.now() - A.days * 86400000 : 0, s = A.s.trim().toLowerCase();
+  const inP = (A.list || []).filter(x => x.t >= from), miss = inP.filter(x => x.signal && !x.fixed);
+  const shown = inP.filter(x => (A.f === "all" || (A.f === "miss" ? x.signal && !x.fixed : x.signal === "none")) && (!s || (x.q + " " + x.name + " " + x.matched).toLowerCase().includes(s)));
+  const top = {}; inP.forEach(x => { const id = x.pickedTo || x.matched; if (id) top[id] = (top[id] || 0) + 1; });
+  const topL = Object.keys(top).sort((a, b) => top[b] - top[a]).slice(0, 5);
+  const chip = (k, v, lbl) => `<button class="btn ${A[k] === v ? "" : "ghost"} sm" data-${k}="${v}">${lbl}</button>`;
+  $("aqT").innerHTML = `<div class="btns" style="margin:0 0 8px">${chip("days", 30, "30 days")}${chip("days", 90, "90 days")}${chip("days", 0, "12 months")}</div>
+    <div class="card"><div style="font-weight:600">${inP.length} question${inP.length === 1 ? "" : "s"} from ${new Set(inP.map(x => x.name)).size} people · ${miss.length} possibly missed</div>
+    ${topL.length ? `<div class="small muted" style="margin-top:8px">Most asked</div>${topL.map(id => `<div class="small">${top[id]} × ${esc(libTitle(id))}</div>`).join("")}` : ""}</div>
+    <div class="btns" style="margin:4px 0 8px">${chip("f", "all", "All")}${chip("f", "miss", `Possibly missed (${miss.length})`)}${chip("f", "none", "No answer found")}</div>
+    <input class="search" id="aqS" placeholder="Search questions, names or answer IDs" value="${esc(A.s)}">`;
+  $("aqT").querySelectorAll("[data-days]").forEach(b => b.onclick = () => { A.days = Number(b.dataset.days); drawAsked(); });
+  $("aqT").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { A.f = b.dataset.f; drawAsked(); });
+  $("aqS").oninput = () => { A.s = $("aqS").value; const p = $("aqS").selectionStart; drawAsked(); $("aqS").focus(); $("aqS").setSelectionRange(p, p); };
+  const pill = (t, bg, c) => `<span class="pill" style="background:${bg};color:${c};margin:0 0 0 6px">${t}</span>`;
+  $("aqL").innerHTML = shown.length ? shown.map(x => `<div class="card"><div class="small muted">${esc(x.name || "")} · ${tLabel(x.t)}${x.signal ? pill(...SIG[x.signal]) : ""}${x.fixed ? pill(x.status === "Dismissed" ? "Dismissed" : "Fixed" + (x.fixedAs ? " → " + esc(x.fixedAs) : ""), "#e3f5ea", "#1e6b3a") : ""}</div>
+    <div style="margin:6px 0;font-weight:600">“${esc(x.q)}”</div>
+    <div class="small">${x.matched ? `Answer shown: ${esc(libTitle(x.matched))}` : "No answer found"}</div>
+    ${x.pickedTo ? `<div class="small">Then picked: ${esc(libTitle(x.pickedTo))}</div>` : ""}${x.next ? `<div class="small">Then asked: “${esc(x.next)}”</div>` : ""}
+    ${A.admin && !x.fixed ? `<div class="btns"><button class="btn ghost sm" data-rl="${esc(x.id)}">Add wording to an answer</button></div>` : ""}</div>`).join("")
+    : `<div class="card center"><p class="muted" style="margin:0">${(A.list || []).length ? "Nothing matches." : "No questions asked yet."}</p></div>`;
+  $("aqL").querySelectorAll("[data-rl]").forEach(b => b.onclick = () => {
+    const q = A.list.find(x => x.id === b.dataset.rl);
+    sheet(`<div class="hd"><h3>Add wording to an answer</h3><button class="x" data-x>×</button></div><p class="small muted">“${esc(q.q)}” will be added to that answer's “Also asked as”, so next time it's found straight away.</p>
+      <input class="search" id="rlS" placeholder="Search answers, or type an ID like L-62" value="${esc(q.q)}"><div id="rlR" style="margin-top:10px"></div>`, sh => {
+      sh.querySelector("[data-x]").onclick = closeSheet;
+      const draw = () => { const v = $("rlS").value.trim(), byId = (S.d.library || []).filter(l => l.id.toLowerCase() === v.toLowerCase()), res = byId.length ? byId : matchLib(v).map(y => y.l), all = res.length ? res : (S.d.library || []).filter(l => (l.q + " " + l.a).toLowerCase().includes(v.toLowerCase())).slice(0, 8);
+        $("rlR").innerHTML = all.map(l => `<div class="card" style="padding:10px 12px"><b>${esc(l.id)}</b> ${esc(l.q)}<div class="small muted" style="margin-top:4px">${esc(l.a.slice(0, 140))}${l.a.length > 140 ? "…" : ""}</div><div class="btns"><button class="btn sm" data-pick="${esc(l.id)}">Add to ${esc(l.id)}</button></div></div>`).join("") || `<p class="small muted">No match. Try other words.</p>`;
+        $("rlR").querySelectorAll("[data-pick]").forEach(y => y.onclick = () => call("relink", { qid: q.id, lib: y.dataset.pick }).then(r => { if (r.ok) { A.list = r.questions; closeSheet(); drawAsked(); toast("Added"); } else toast("Couldn't save"); })); };
+      $("rlS").oninput = draw; draw();
     });
   });
 }
