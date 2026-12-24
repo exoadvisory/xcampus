@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="99039ad58e">
+<meta name="xc-build" content="4af574f213">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -516,24 +516,39 @@ function openCard(id) {
 
 /* ---------- Ask: a chat, for everyone (the future bot keeps this same screen) ---------- */
 const STOP = new Set("a an the i me my we our you your is are am be been do does did to of for in on at by with and or if it its this that what how when where who why can could should would will shall may might any there their them they have has had about from as so not no yes get got go going want need".split(" "));
-function toks(s) { return String(s || "").toLowerCase().replace(/[’']/g, "").split(/[^a-z0-9$&]+/).filter(w => w.length > 1 && !STOP.has(w)); }
+function toks(s) { return String(s || "").toLowerCase().replace(/[’']/g, "").replace(/\b([a-z])\.(?=[a-z]\b)/g, "$1").split(/[^a-z0-9$&]+/).filter(w => w.length > 1 && !STOP.has(w)); }
 function wmatch(w, t) { if (w === t) return true; const n = Math.max(4, Math.min(w.length, t.length) - 2); return w.length >= 4 && t.length >= 4 && w.slice(0, n) === t.slice(0, n); }
-// best answers for a question: question + "also asked as" count 3, the answer text counts 1
-function matchLib(q) {
-  const ws = toks(q); if (!ws.length) return [];
-  return (S.d.library || []).map(l => {
-    const tq = toks([l.q].concat(l.also || []).join(" ")), ta = toks(l.a);
-    let s = 0, hit = 0;
-    ws.forEach(w => { if (tq.some(t => wmatch(w, t))) { s += 3; hit++; } else if (ta.some(t => wmatch(w, t))) { s += 1; hit++; } });
-    return { l, s, hit };
-  }).filter(x => x.hit >= Math.max(1, Math.ceil(ws.length * .5)) && x.s >= 3).sort((a, b) => b.s - a.s).slice(0, 3);
+// best answers for a question: question + "also asked as" count 3, the answer text counts 1.
+// Words found in many answers (e.g. client, policy, commission) count for less, and an answer needs a hit on a
+// meaningful word in its question or "also asked as" (when the question has one), so common words alone can't pick it.
+const COMMON = .12;
+function libIndex() {
+  const lib = S.d.library || [];
+  if (lib.__ix) return lib.__ix;
+  const ix = lib.map(l => { const tq = toks([l.q].concat(l.also || []).join(" ")), ta = toks(l.a); return { l, tq, ta, all: tq.concat(ta) }; });
+  Object.defineProperty(lib, "__ix", { value: ix, enumerable: false, configurable: true });
+  return ix;
 }
+function common(w, ix) { return ix.filter(e => e.all.some(t => wmatch(w, t))).length > Math.max(3, ix.length * COMMON); }
+function matchLib(q) {
+  const ws = [...new Set(toks(q))]; if (!ws.length) return [];
+  const ix = libIndex(), wc = ws.map(w => common(w, ix)), anyRare = wc.some(c => !c);
+  return ix.map(e => {
+    let s = 0, hit = 0, rareQ = 0, qHits = 0;
+    ws.forEach((w, i) => { const wt = wc[i] ? .4 : 1;
+      if (e.tq.some(t => wmatch(w, t))) { s += 3 * wt; hit++; qHits++; if (!wc[i]) rareQ++; } else if (e.ta.some(t => wmatch(w, t))) { s += wt; hit++; } });
+    const ok = hit >= Math.max(1, Math.ceil(ws.length * .5)) && (anyRare ? rareQ > 0 : qHits === ws.length);
+    return { l: e.l, s, hit, ok };
+  }).filter(x => x.ok).sort((a, b) => b.s - a.s).slice(0, 3);
+}
+// "{next CEDLI}" in a Library answer shows the next CEDLI live from the EXO Calendar
+function ansHtml(a) { const n = S.d && S.d.nextCedli; return linkify(a).replace("{next CEDLI}", n ? cedliBlock(n, false) : "No upcoming CEDLI is on the calendar yet." + calPrompt()); }
 const CHAT = { main: [], mini: {} };
 function bubbleHtml(m, i, where) {
   if (m.who === "me") return `<div class="msg me"><div class="bub">${esc(m.text)}</div></div>`;
   if (m.kind === "answer") {
     const l = m.l, ed = canEdit();
-    return `<div class="msg bot"><div class="bub"><div class="aq">${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</div><div class="ans2">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}</div>
+    return `<div class="msg bot"><div class="bub"><div class="aq">${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</div><div class="ans2">${ansHtml(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}</div>
       ${srcShow(l.source) ? `<div class="src">Source: ${srcHtml(l.source, l.link)}</div>` : ""}
       ${srcCore(l.source) ? `<div class="src"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Core team only</span>${esc(srcCore(l.source))}</div>` : ""}
       ${m.fb ? "" : `<div class="fb">Did this answer it? <button class="chipb" data-fb="1" data-i="${i}" data-w="${where}">Yes</button><button class="chipb" data-fb="0" data-i="${i}" data-w="${where}">No</button></div>`}
