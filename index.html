@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="edec145d0b">
+<meta name="xc-build" content="373a20b355">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -179,6 +179,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 // [words](https://link) in the Sheet shows "words" as the link; a bare https:// address is linked as it is
 // Sources: parts saying "…confirmed by <person>" stay in the Sheet as a record but aren't shown
 const srcShow = s => String(s || "").split(/\s*;\s*/).filter(p => p && !/confirmed by /i.test(p)).join("; ");
+// One link per source: sources split by ";", links one per line in the same order ("" = no link).
+// A single link with several sources goes on the first source only. Each linked source is its own tap target.
+function srcHtml(source, link) {
+  const parts = String(source || "").split(/\s*;\s*/), links = String(link || "").split("\n");
+  return parts.map((p, i) => ({ p, u: /^https?:\/\//.test(links[i] || "") ? links[i] : "" }))
+    .filter(x => x.p && !/confirmed by /i.test(x.p))
+    .map(x => x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.p.replace(/:\s*https?:\/\/\S+/, ""))}</a>` : linkify(x.p)).join("; ");
+}
 // …the core team (not in Test as FC) still sees them, on a line marked "Core team only"
 const srcCore = s => (S.d && S.d.me && S.d.me.core && !S.test) ? String(s || "").split(/\s*;\s*/).filter(p => /confirmed by /i.test(p)).join("; ") : "";
 const linkify = s => esc(s).replace(/\[([^\]<]+)\]\((https?:\/\/[^\s)<]+)\)|(https?:\/\/[^\s<]+[^\s<.,;:)])/g,
@@ -472,7 +480,7 @@ function cardHtml(c, noGot) {
     <h3>${esc(c.title)}${ed ? ` <button class="edit" data-ed="card_title" data-row="${c.titleRow}" data-old="${esc(c.title)}">✎</button>` : ""}</h3>
     <ul>${c.points.map(p => `<li>${lines(p.text)}${ed ? ` <button class="edit" data-ed="card_point" data-row="${p.row}" data-old="${esc(p.text)}">✎</button>` : ""}${p.mgr ? `<div class="small" style="margin-top:3px"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Managers</span>${lines(p.mgr)}${ed ? ` <button class="edit" data-ed="card_mgr" data-row="${p.row}" data-old="${esc(p.mgr)}">✎</button>` : ""}</div>` : ""}</li>`).join("")}</ul>
     ${c.nextCedli ? `<div class="small" style="margin:2px 0 6px">${cedliBlock(c.nextCedli, false)}</div>` : ""}
-    ${c.readMore ? `<div class="src">Read more: ${c.readLink ? `<a href="${esc(c.readLink)}" target="_blank" rel="noopener">${esc(c.readMore)}</a>` : linkify(c.readMore)}</div>` : ""}
+    ${c.readMore ? `<div class="src">Read more: ${srcHtml(c.readMore, c.readLink)}</div>` : ""}
     ${S.d.fc ? (c.got ? `<div class="got">✓ Got it · ${tLabel(c.got)}</div>` : noGot ? "" : `<button class="gotbtn" data-got="${esc(c.id)}"><span class="ck">✓</span>Got it</button><div class="gotnote">Tap once you've read and understood this.</div>`) : ""}
   </div>`;
 }
@@ -524,7 +532,7 @@ function bubbleHtml(m, i, where) {
   if (m.kind === "answer") {
     const l = m.l, ed = canEdit();
     return `<div class="msg bot"><div class="bub"><div class="aq">${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</div><div class="ans2">${linkify(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}</div>
-      ${srcShow(l.source) ? `<div class="src">Source: ${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(srcShow(l.source).replace(/:\s*https?:\/\/\S+/, ""))}</a>` : linkify(srcShow(l.source))}</div>` : ""}
+      ${srcShow(l.source) ? `<div class="src">Source: ${srcHtml(l.source, l.link)}</div>` : ""}
       ${srcCore(l.source) ? `<div class="src"><span class="pill" style="background:#efe7fa;color:#5b2d96;margin:0 4px 0 0">Core team only</span>${esc(srcCore(l.source))}</div>` : ""}
       ${m.fb ? "" : `<div class="fb">Did this answer it? <button class="chipb" data-fb="1" data-i="${i}" data-w="${where}">Yes</button><button class="chipb" data-fb="0" data-i="${i}" data-w="${where}">No</button></div>`}
       ${m.alts && m.alts.length && !m.fb ? `<div class="alts">Or did you mean: ${m.alts.map(x => `<button class="chipb" data-alt="${esc(x.id)}" data-i="${i}" data-w="${where}">${esc(x.q)}</button>`).join("")}</div>` : ""}
