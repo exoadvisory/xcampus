@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="xc-build" content="4af574f213">
+<meta name="xc-build" content="e1516ba1ef">
 <title>Xcampus</title>
 <meta name="theme-color" content="#1f2a44">
 <link rel="icon" href="img/favicon-32.png">
@@ -515,37 +515,61 @@ function openCard(id) {
 }
 
 /* ---------- Ask: a chat, for everyone (the future bot keeps this same screen) ---------- */
-const STOP = new Set("a an the i me my we our you your is are am be been do does did to of for in on at by with and or if it its this that what how when where who why can could should would will shall may might any there their them they have has had about from as so not no yes get got go going want need".split(" "));
+const STOP = new Set("a an the i me my we our you your is are am be been do does did to of for in on at by with and or if it its this that what how when where who why can could should would will shall may might any there their them they have has had about from as so not no yes get got go going want need ok okay hi hello hey thanks thank pls please help lah leh lor ah also still just really cant dont im make made wan wanna gonna ur mean means happen happens happened now then very much one some someone something thing things anything way time".split(" "));
+// FC wording → the words the Library uses (a query word also matches these)
+const SYN = { brother: "family", sister: "family", mum: "family", mom: "family", mother: "family", dad: "father family", father: "family", wife: "family spouse", husband: "family spouse", spouse: "family", parents: "family", laundering: "aml", calculated: "worked out", calculate: "worked out", skip: "miss", absent: "miss", absence: "miss", payday: "paid commission", salary: "commission", pay: "commission paid", comms: "commission", comm: "commission", angpao: "gift", angbao: "gift", hongbao: "gift", present: "gift", treat: "gift hospitality", grab: "job", hustle: "job business", parttime: "job", freelance: "job business", summons: "court", bankrupt: "bankruptcy court", bankruptcy: "court", moved: "address", house: "address", ic: "nric", nric: "ic", giro: "bank", cooling: "free look", freelook: "free look", sms: "messages marketing", blast: "marketing messages", text: "messages", telemarketer: "telemarketers", politician: "pep prominent public", mlm: "multi level marketing", aircon: "air con", aia: "insurer", stolen: "lost", recording: "recorded", deducted: "clawback deducted", cancel: "free look cancellation", leaving: "resign", quit: "resign", agency: "firm", stress: "tough", stressed: "tough", medical: "finhealth health" };
+
 function toks(s) { return String(s || "").toLowerCase().replace(/[’']/g, "").replace(/\b([a-z])\.(?=[a-z]\b)/g, "$1").split(/[^a-z0-9$&]+/).filter(w => w.length > 1 && !STOP.has(w)); }
-function wmatch(w, t) { if (w === t) return true; const n = Math.max(4, Math.min(w.length, t.length) - 2); return w.length >= 4 && t.length >= 4 && w.slice(0, n) === t.slice(0, n); }
+function wmatch(w, t) { if (w === t) return true; const n = Math.max(4, Math.ceil(Math.min(w.length, t.length) * .75)); return w.length >= 4 && t.length >= 4 && w.slice(0, n) === t.slice(0, n); }
+const alts = w => [w].concat(SYN[w] ? toks(SYN[w]) : []);
+const hitIn = (w, list) => alts(w).some(a => list.some(t => wmatch(a, t)));
 // best answers for a question: question + "also asked as" count 3, the answer text counts 1.
 // Words found in many answers (e.g. client, policy, commission) count for less, and an answer needs a hit on a
 // meaningful word in its question or "also asked as" (when the question has one), so common words alone can't pick it.
-const COMMON = .12;
+let COMMON = .12, CLOSE = .9, SURE = .6, FIT = .4, ALL = true;   // CLOSE: 2nd answer scoring ≥90% of the best → ask "Do you mean" instead of guessing
 function libIndex() {
   const lib = S.d.library || [];
   if (lib.__ix) return lib.__ix;
-  const ix = lib.map(l => { const tq = toks([l.q].concat(l.also || []).join(" ")), ta = toks(l.a); return { l, tq, ta, all: tq.concat(ta) }; });
+  const ix = lib.map(l => { const tq = toks([l.q].concat(l.also || []).join(" ")), ta = toks(l.a), ph = [l.q].concat(l.also || []).map(toks).filter(x => x.length); return { l, tq, ta, ph, all: tq.concat(ta) }; });
   Object.defineProperty(lib, "__ix", { value: ix, enumerable: false, configurable: true });
   return ix;
 }
-function common(w, ix) { return ix.filter(e => e.all.some(t => wmatch(w, t))).length > Math.max(3, ix.length * COMMON); }
+function common(w, ix) { return ix.filter(e => hitIn(w, e.all)).length > Math.max(3, ix.length * COMMON); }
 function matchLib(q) {
   const ws = [...new Set(toks(q))]; if (!ws.length) return [];
-  const ix = libIndex(), wc = ws.map(w => common(w, ix)), anyRare = wc.some(c => !c);
+  const ix = libIndex(), df = ws.map(w => ix.filter(e => hitIn(w, e.all)).length), wc = df.map(d => d > Math.max(3, ix.length * COMMON)), anyRare = wc.some(c => !c);
+  const idf = df.map(d => Math.log((ix.length + 1) / (d + .5))), tot = idf.reduce((a, b) => a + b, 0) || 1;   // rarer word → counts more
   return ix.map(e => {
-    let s = 0, hit = 0, rareQ = 0, qHits = 0;
-    ws.forEach((w, i) => { const wt = wc[i] ? .4 : 1;
-      if (e.tq.some(t => wmatch(w, t))) { s += 3 * wt; hit++; qHits++; if (!wc[i]) rareQ++; } else if (e.ta.some(t => wmatch(w, t))) { s += wt; hit++; } });
-    const ok = hit >= Math.max(1, Math.ceil(ws.length * .5)) && (anyRare ? rareQ > 0 : qHits === ws.length);
-    return { l: e.l, s, hit, ok };
+    let s = 0, hit = 0, rareQ = 0, rareA = 0, qHits = 0, cov = 0;
+    ws.forEach((w, i) => { const wt = idf[i];
+      if (hitIn(w, e.tq)) { s += 3 * wt; hit++; qHits++; cov += wt; if (!wc[i]) rareQ++; } else if (hitIn(w, e.ta)) { s += wt; hit++; cov += wt; if (!wc[i]) rareA++; } });
+    cov /= tot;   // share of the question's meaning this answer covers
+    // closest single phrasing (question or one "also asked as" line): how much of it the FC's words cover → tie-breaker
+    const fit = Math.max(0, ...e.ph.map(p => p.filter(t => ws.some(w => alts(w).some(a => wmatch(a, t)))).length / p.length));
+    // a one-word question (e.g. just "suspicious" or "pooling") found as a word in one phrasing
+    const same = (a, t) => a === t || a + "s" === t || t + "s" === a;   // exact word (or plural) only
+    const all = ws.length === 1 && e.ph.some(p => ws.every(w => alts(w).some(a => p.some(t => same(a, t)))));
+    s *= 1 + .5 * fit;
+    // needs a meaningful word in its question / "also asked as", or (answer text only) most of the question covered
+    const ok = hit >= Math.max(1, Math.ceil(ws.length * .5)) && (anyRare ? rareQ > 0 || (rareA >= 2 && cov >= .7) : qHits === ws.length);
+    return { l: e.l, s, hit, ok, cov, fit, all };
   }).filter(x => x.ok).sort((a, b) => b.s - a.s).slice(0, 3);
 }
 // "{next CEDLI}" in a Library answer shows the next CEDLI live from the EXO Calendar
 function ansHtml(a) { const n = S.d && S.d.nextCedli; return linkify(a).replace("{next CEDLI}", n ? cedliBlock(n, false) : "No upcoming CEDLI is on the calendar yet." + calPrompt()); }
+// answer straight away only when one answer is clearly best AND covers most of the question; otherwise ask "Do you mean"
+function askPlan(res) {
+  if (!res.length) return { kind: "none", opts: [] };
+  const close = res.filter(x => x.s >= CLOSE * res[0].s);
+  if (close.length > 1) return { kind: "which", opts: close };
+  const r = res[0];
+  if (!(r.all && ALL) && (r.fit < FIT || (r.cov < SURE && r.fit < SURE))) return { kind: "which", opts: res };
+  return { kind: "answer", opts: res };
+}
 const CHAT = { main: [], mini: {} };
 function bubbleHtml(m, i, where) {
   if (m.who === "me") return `<div class="msg me"><div class="bub">${esc(m.text)}</div></div>`;
+  if (m.kind === "which") return `<div class="msg bot"><div class="bub">Do you mean:${m.fb ? `<div class="small muted" style="margin-top:4px">${m.opts.map(x => esc(x.q)).join("<br>")}</div>` : `<div class="alts" style="margin-top:6px">${m.opts.map(x => `<button class="chipb" data-alt="${esc(x.id)}" data-i="${i}" data-w="${where}">${esc(x.q)}</button>`).join("")}<button class="chipb" data-none="${i}" data-w="${where}">None of these</button></div>`}</div></div>`;
   if (m.kind === "answer") {
     const l = m.l, ed = canEdit();
     return `<div class="msg bot"><div class="bub"><div class="aq">${esc(l.q)}${l.mgr ? '<span class="mgr">Manager answer</span>' : ""}</div><div class="ans2">${ansHtml(l.a)}${ed ? ` <button class="edit" data-ed="${l.mgr ? "lib_mgr" : "lib_a"}" data-row="${l.row}" data-old="${esc(l.a)}">✎</button>` : ""}</div>
@@ -563,7 +587,9 @@ function sendQ(q, where) {
   q = String(q || "").trim(); if (q.length < 2) return;
   const th = threadOf(where), res = matchLib(q);
   th.push({ who: "me", text: q });
-  if (res.length) { const m = { who: "bot", kind: "answer", l: res[0].l, alts: res.slice(1).map(x => x.l), q }; th.push(m); call("question", { q, matched: res[0].l.id }).then(r => { if (r.ok) m.qid = r.qid; }).catch(() => {}); }
+  const plan = askPlan(res), close = plan.opts;
+  if (plan.kind === "which") { const m = { who: "bot", kind: "which", opts: close.map(x => x.l), q }; th.push(m); call("question", { q, matched: "", which: close.map(x => x.l.id).join(", ") }).then(r => { if (r.ok) m.qid = r.qid; }).catch(() => {}); }
+  else if (plan.kind === "answer") { const m = { who: "bot", kind: "answer", l: res[0].l, alts: res.slice(1).map(x => x.l), q }; th.push(m); call("question", { q, matched: res[0].l.id }).then(r => { if (r.ok) m.qid = r.qid; }).catch(() => {}); }
   else { th.push({ who: "bot", html: NOHELP, fb: true }); call("question", { q, matched: "" }).catch(() => {}); }
   drawChat(where);
 }
@@ -590,12 +616,19 @@ function bindChat(box, where) {
     const l = (S.d.library || []).find(x => x.id === b.dataset.alt); if (!l) return;
     const th = threadOf(where), prev = th[Number(b.dataset.i)];
     // the earlier answer: close its buttons and quietly note "picked another suggestion" (never an alert)
-    const rest = prev ? (prev.alts || []).filter(x => x.id !== l.id) : [];
+    const rest = prev ? (prev.alts || prev.opts || []).filter(x => x.id !== l.id) : [];
     if (prev && !prev.fb) { prev.fb = true; const pk = () => call("qfeedback", { qid: prev.qid, picked: true }).catch(() => {}); prev.qid ? pk() : setTimeout(pk, 2500); }
     // show it as if they asked the suggested question themselves, and save it under that question
     th.push({ who: "me", text: l.q });
     const m = { who: "bot", kind: "answer", l, alts: rest, q: l.q }; th.push(m);
     call("question", { q: l.q, matched: l.id }).then(r => { if (r.ok) m.qid = r.qid; }).catch(() => {});
+    drawChat(where);
+  });
+  // "None of these" after "Do you mean": it reaches Yen Ling as an unanswered question
+  box.querySelectorAll("[data-none]").forEach(b => b.onclick = () => {
+    const th = threadOf(where), m = th[Number(b.dataset.none)]; if (!m || m.fb) return;
+    m.fb = true; th.push({ who: "bot", html: NOHELP, fb: true });
+    const send = () => call("qfeedback", { qid: m.qid, helpful: false }).catch(() => {}); m.qid ? send() : setTimeout(send, 2500);
     drawChat(where);
   });
   box.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => {
@@ -630,10 +663,15 @@ function historyMsgs() {
   if (!h.length) return out;
   out.push({ who: "bot", html: `<span class="small muted">Your questions from the last ${esc(String(S.d.historyDays || 30))} days</span>`, fb: true, sep: true });
   let lastDay = "";
-  h.forEach(x => {
+  h.forEach((x, k) => {
     const day = new Date(x.t).toDateString();
     if (day !== lastDay) { lastDay = day; out.push({ who: "bot", html: `<span class="small muted">${esc(tLabel(x.t).split(",")[0])}</span>`, fb: true, sep: true }); }
     out.push({ who: "me", text: x.q });
+    // "Do you mean" row: show the same choices again; closed once they picked one (the next question is one of them)
+    if (/^Which: /.test(x.helpful) && !x.matched) {
+      const opts = x.helpful.slice(7).split(/,\s*/).map(id => lib.find(z => z.id === id)).filter(Boolean), nx = h[k + 1];
+      if (opts.length) { out.push({ who: "bot", kind: "which", opts, q: x.q, qid: x.id, fb: !!(nx && opts.some(o => o.q === nx.q)) }); return; }
+    }
     const l = x.matched && lib.find(z => z.id === x.matched);
     if (l && x.helpful !== "No") out.push({ who: "bot", kind: "answer", l, alts: [], q: x.q, fb: true });
     else out.push({ who: "bot", html: x.status === "Open" ? "This one went to Yen Ling. Ask again later to see if there's an answer." : "This now has an answer. Ask it again to see it.", fb: true });
@@ -706,10 +744,10 @@ function drawQuestions(list) {
   });
 }
 /* ---------- Questions: everything FCs asked (Yen Ling, Jess, Raymond); only Yen Ling can fix ---------- */
-const SIG = { none: ["No answer found", "#fde8e8", "#9b1c1c"], no: ["Tapped No", "#fde8e8", "#9b1c1c"], picked: ["Picked another answer", "#fff4d6", "#8a5a00"], again: ["Asked again", "#fff4d6", "#8a5a00"] };
+const SIG = { none: ["No answer found", "#fde8e8", "#9b1c1c"], no: ["Tapped No", "#fde8e8", "#9b1c1c"], picked: ["Picked another answer", "#fff4d6", "#8a5a00"], again: ["Asked again", "#fff4d6", "#8a5a00"], which: ["Asked which one, none picked", "#fff4d6", "#8a5a00"] };
 function askedView() {
   S.aq = S.aq || { days: 30, f: "all", s: "" };
-  $("main").innerHTML = `<h2 class="sec">Questions asked</h2><p class="small muted" style="margin-top:-4px">Every question typed into Ask Xcampus, by everyone (test mode left out). Possibly missed = no answer found, tapped No, picked another answer, or asked again within 2 minutes.</p><div id="aqT"></div><div id="aqL"><div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div></div>`;
+  $("main").innerHTML = `<h2 class="sec">Questions asked</h2><p class="small muted" style="margin-top:-4px">Every question typed into Ask Xcampus, by everyone (test mode left out). Possibly missed = no answer found, tapped No, picked another answer, asked again within 2 minutes, or asked "Do you mean" and picked none.</p><div id="aqT"></div><div id="aqL"><div class="card center"><span class="ldots">Loading<i>.</i><i>.</i><i>.</i></span></div></div>`;
   call("allq").then(r => { if (!r.ok) { $("aqL").innerHTML = `<div class="card center"><p class="muted" style="margin:0">Couldn't load.</p></div>`; return; } S.aq.list = r.questions; S.aq.admin = r.admin && !S.test; drawAsked(); });
 }
 function libTitle(id) { const l = (S.d.library || []).find(x => x.id === id); return l ? `${id} · ${l.q}` : id; }
@@ -731,7 +769,7 @@ function drawAsked() {
   const pill = (t, bg, c) => `<span class="pill" style="background:${bg};color:${c};margin:0 0 0 6px">${t}</span>`;
   $("aqL").innerHTML = shown.length ? shown.map(x => `<div class="card"><div class="small muted">${esc(x.name || "")} · ${tLabel(x.t)}${x.signal ? pill(...SIG[x.signal]) : ""}${x.fixed ? pill(x.status === "Dismissed" ? "Dismissed" : "Fixed" + (x.fixedAs ? " → " + esc(x.fixedAs) : ""), "#e3f5ea", "#1e6b3a") : ""}</div>
     <div style="margin:6px 0;font-weight:600">“${esc(x.q)}”</div>
-    <div class="small">${x.matched ? `Answer shown: ${esc(libTitle(x.matched))}` : "No answer found"}</div>
+    <div class="small">${x.which ? `Asked which one: ${esc(x.which)}` : x.matched ? `Answer shown: ${esc(libTitle(x.matched))}` : "No answer found"}</div>
     ${x.pickedTo ? `<div class="small">Then picked: ${esc(libTitle(x.pickedTo))}</div>` : ""}${x.next ? `<div class="small">Then asked: “${esc(x.next)}”</div>` : ""}
     ${A.admin && !x.fixed ? `<div class="btns"><button class="btn ghost sm" data-rl="${esc(x.id)}">Add wording to an answer</button></div>` : ""}</div>`).join("")
     : `<div class="card center"><p class="muted" style="margin:0">${(A.list || []).length ? "Nothing matches." : "No questions asked yet."}</p></div>`;
